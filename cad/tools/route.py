@@ -67,12 +67,13 @@ if PB:   # no pack leads; bucks sit on the bank deck; the charge-port lead and t
         ("Servo buck -> servo R", (14.5, -20, 58), (18, -4, -2), 3.0, "power"),
     ]
 
-if AM:   # one USB-C lead per eye (power + data) from the plug on the board's back, tied over the harness tongue, to a Pi USB-A
+if AM:   # one USB-C lead per eye (power + data): a 90 deg FPC plug in the side of the cased board, pointing up, its ribbon
+         # tied over the tongue on top of the harness; the route starts where the ribbon ends, to a Pi USB-A
     CABLES = [c for c in CABLES if not c[0].startswith("Display ")]
     i = next(k for k, c in enumerate(CABLES) if c[0].startswith("Speaker"))
     CABLES[i:i] = [
-        ("Eye L USB-C -> Pi USB-A", (-60.96, -71.0 + EYE_DY, -26.3), (-47, -36, -37.35), 4.0, "data"),
-        ("Eye R USB-C -> Pi USB-A", (60.95, -71.0 + EYE_DY, -26.3), (-47, -28, -37.35), 4.0, "data"),
+        ("Eye L USB-C -> Pi USB-A", (-60.96, -70.6 + EYE_DY, 28.9), (-47, -36, -37.35), 4.0, "data"),
+        ("Eye R USB-C -> Pi USB-A", (60.95, -70.6 + EYE_DY, 28.9), (-47, -28, -37.35), 4.0, "data"),
     ]
 
 OFFS = np.array([(a, b, c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1) if (a, b, c) != (0, 0, 0)])

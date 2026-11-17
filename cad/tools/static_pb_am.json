@@ -108,6 +108,30 @@
   ]
  },
  {
+  "a": "carrier_L",
+  "b": "display_L",
+  "overlap": 0.206,
+  "depth": 0.001,
+  "gap": 0.0,
+  "where": [
+   -61.0,
+   -97.8,
+   1.1
+  ]
+ },
+ {
+  "a": "carrier_R",
+  "b": "display_R",
+  "overlap": 0.206,
+  "depth": 0.001,
+  "gap": 0.0,
+  "where": [
+   61.0,
+   -97.8,
+   1.1
+  ]
+ },
+ {
   "a": "shell",
   "b": "jaw",
   "overlap": 0.0,
@@ -227,22 +251,8 @@
   "gap": 0.0
  },
  {
-  "a": "carrier_L",
-  "b": "display_L",
-  "overlap": 0.0,
-  "depth": 0.0,
-  "gap": 0.0
- },
- {
   "a": "bezel_L",
   "b": "pupil_L",
-  "overlap": 0.0,
-  "depth": 0.0,
-  "gap": 0.0
- },
- {
-  "a": "carrier_R",
-  "b": "display_R",
   "overlap": 0.0,
   "depth": 0.0,
   "gap": 0.0
@@ -550,6 +560,20 @@
  },
  {
   "a": "shell",
+  "b": "display_L",
+  "overlap": 0.0,
+  "depth": 0.0,
+  "gap": 2.01
+ },
+ {
+  "a": "shell",
+  "b": "display_R",
+  "overlap": 0.0,
+  "depth": 0.0,
+  "gap": 2.01
+ },
+ {
+  "a": "shell",
   "b": "battery",
   "overlap": 0.0,
   "depth": 0.0,
@@ -578,21 +602,7 @@
  },
  {
   "a": "shell",
-  "b": "display_L",
-  "overlap": 0.0,
-  "depth": 0.0,
-  "gap": 3.0
- },
- {
-  "a": "shell",
   "b": "pupil_L",
-  "overlap": 0.0,
-  "depth": 0.0,
-  "gap": 3.0
- },
- {
-  "a": "shell",
-  "b": "display_R",
   "overlap": 0.0,
   "depth": 0.0,
   "gap": 3.0

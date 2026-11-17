@@ -1968,12 +1968,12 @@
      hw:["CA glue","4 small zip ties (2.5 mm)","2 mini-HDMI UP-angled FPC ends"]},
     am:{t:"Eye screens", parts:["carrier","display"], view:[-260,300,230],
      seq:[{ids:["display"],to:"carrier"},{ids:["carrier","display"]}],
-     txt:["Check the AMOLED board against the harness first. It is assumed &Oslash;48.96 &times; 10.4&nbsp;mm deep with the USB-C on its back. If yours differs, change the numbers at the top of <span class=\"mono\">eye_amoled.py</span> and reprint.",
-          "On the bench, press the board into the back of its harness, glass forward, until the two side fingers click over its back edge. The glass rests on the lip, so only the lit area shows through the &Oslash;45.2 aperture. Both eyes use the same harness.",
-          "Plug the 90&deg; USB-C lead into the board, pointing down. Lay the lead back over the tongue under the harness and zip-tie it through one pair of slots, so a pull stops at the harness and not at the board's socket.",
+     txt:["The harness is for the board <b>in its case</b> (the &ldquo;with case&rdquo; version): &Oslash;51.0 &times; 12.1&nbsp;mm, USB-C in the side wall, PWR and BOOT buttons opposite it. Check yours against those first; the numbers are at the top of <span class=\"mono\">eye_amoled.py</span>. The speaker that comes with it isn't used.",
+          "On the bench, turn the cased board so its USB-C lines up with the window at the top of the harness (buttons at the bottom, in their notches), and press it in from the back, glass forward, until the two side fingers click over the case's back edge. The case's front rests on the lip, so only the lit area shows through the &Oslash;44.5 aperture. Both eyes use the same harness.",
+          "Plug a slim 90&deg; USB-C FPC ribbon plug into the case's side through the top window (head no more than 6&nbsp;mm tall above the case: an ordinary 90&deg; USB-C lead is too tall for the barrel). Lay the ribbon back over the tongue on top of the harness and zip-tie it through a pair of slots, so a pull stops at the harness and not at the board's socket.",
           "From inside the skull, push each harness straight into its eye barrel until its front face sits on the ridge. That's about 34.5&nbsp;mm of straight run, no turning. The outside is the old carrier's 60.5&nbsp;mm, a slip fit, so glue it with CA.",
-          {tip:"No LCD flex, no driver board, no HDMI. The eye is drawn on the board's own ESP32-S3, so the Pi only sends the expression, lids, gaze and tilt over USB. Print the harnesses in black PETG, 4 walls, lip down, no supports."}],
-     hw:["CA glue","2 small zip ties (2.5 mm)","2 &times; USB-C to USB-A lead, 90&deg; C end"]}};
+          {tip:"No LCD flex, no driver board, no HDMI. The eye is drawn on the board's own ESP32-S3, so the Pi only sends the expression, lids, gaze and tilt over USB. With the USB-C at the top, the screen is turned a quarter turn: the firmware draws the eye 90&deg; counter-clockwise. Print the harnesses in black PETG, 4 walls, lip down, no supports."}],
+     hw:["CA glue","2 small zip ties (2.5 mm)","2 &times; 90&deg; USB-C FPC ribbon extension (male to female)","2 &times; USB-C to USB-A lead"]}};
   // seq: what moves, in order; "to" parks a part on another part's exploded spot (bench sub-assembly)
   // before the whole group goes home. view: direction the camera looks from.
   var STEPS=[
@@ -2384,10 +2384,10 @@
     var am=SETUP.eyes==="am";
     ["cradle","dboard"].forEach(function(id){ var c=document.getElementById("chk-"+id); if(c && c.checked===am){ c.checked=!am; c.dispatchEvent(new Event("change")); } });
     eyeRig.position.y=am?-15:0;                                  // AMOLED skull: eyes 15 mm forward
-    var k=am?22.22/26.67:1;                                      // lit area 44.45 mm on the AMOLED, 53.34 on the LCD
+    var k=am?21.88/26.67:1;                                      // lit area 43.76 mm on the AMOLED, 53.34 on the LCD
     [eyeL,eyeR].forEach(function(e){ e.mesh.scale.set(k,k,1); });
     beams.forEach(function(b){ b.cone.scale.set(k,1,k); });
-    EYE_HUB=am?0.408:0.34;
+    EYE_HUB=am?0.414:0.34;
     document.getElementById("nParts").textContent=am?37:41;     // the AMOLED eyes have no cradles or driver boards
     Object.keys(eyeStep).forEach(function(key){ if(key!=="eyes") delete eyeStep[key]; }); Object.assign(eyeStep,EYE_STEP[SETUP.eyes]);
     renderStepList();

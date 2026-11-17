@@ -15,7 +15,7 @@ Every printed part was fit-checked against every other part and the bought elect
 ## Features
 
 - **Eyes, two options, each with its own skull:**
-  - **1.75" AMOLED** (current): 2 × Waveshare ESP32-S3-Touch-AMOLED-1.75 round 466×466 boards with touch, one printed harness and one USB-C lead per eye, set 15 mm forward in the barrels. The eye drawing has to run on the boards themselves; that firmware isn't written yet (see Status)
+  - **1.75" AMOLED** (current): 2 × Waveshare ESP32-S3-Touch-AMOLED-1.75 round 466×466 boards with touch, in their cases, one printed harness and one USB-C lead (90° FPC ribbon plug) per eye, set 15 mm forward in the barrels. The eye drawing has to run on the boards themselves; that firmware isn't written yet (see Status)
   - **2.1" LCD**: 2 × round 480×480 LCDs with mini-HDMI driver boards, in glued-in carriers and cradles, driven by the Pi's HDMI outputs (works today)
 - **Pupils:** an Arducam mini OV5647 camera at the centre of each eye, in a black bezel, for stereo vision (121.9 mm baseline)
 - **Jaw:** twin ROBOTIS XL330-M288-T servos run in tandem on a D-shaft jaw (speaking range 0–30°)
@@ -75,7 +75,7 @@ The **Setup** panel switches the battery (2S2P pack or INIU P50 power bank) and 
 
 Designed, fit-checked, and partly printed. Still open:
 
-- AMOLED eyes: the eye drawing (`gene_eyes.py`) ported to firmware on the boards' ESP32-S3, with the Pi sending expression, lids and gaze over USB serial. Until then the LCD eyes are the working option. The board's size and USB-C position are assumed: check them before printing the harness
+- AMOLED eyes: the eye drawing (`gene_eyes.py`) ported to firmware on the boards' ESP32-S3, with the Pi sending expression, lids and gaze over USB serial. Until then the LCD eyes are the working option. The harness is sized from Waveshare's drawing of the cased board (51.0 × 12.1, USB-C in the side wall); the USB-C's depth behind the front is taken from the bare board, so check it on yours before printing. The board sits a quarter turn round (USB-C up), so the firmware draws the eye turned 90° counter-clockwise
 - A hole in the skull for the power switch (the USB-C charge port is cut in the lower back)
 - A motor to drive the neck rotation
 - The body or stand the neck base bolts to (4 × M4 on a 76 × 45 mm rectangle)

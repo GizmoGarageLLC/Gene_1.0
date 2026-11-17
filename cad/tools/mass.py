@@ -55,7 +55,7 @@ if POWER == "powerbank":
     })
 if EYES == "amoled":
     BOUGHT.pop("dboard_L"); BOUGHT.pop("dboard_R")
-    BOUGHT.update({"display_L": 25.0, "display_R": 25.0})   # ~ Waveshare ESP32-S3-Touch-AMOLED-1.75 board + glass + its USB-C plug
+    BOUGHT.update({"display_L": 32.0, "display_R": 32.0})   # ~ Waveshare ESP32-S3-Touch-AMOLED-1.75 board + glass + case + FPC plug and ribbon
     PRINT.update({"carrier_L": (1.7, 0.22, PETG), "carrier_R": (1.7, 0.22, PETG)})   # the AMOLED harness, black PETG 4 walls
 HARDWARE = 25.0            # ~ screws, straps, glue; placed at the skull's centroid
 CABLE_GPM = {"power": 30.0, "video": 35.0, "data": 10.0, "ribbon": 4.0, "audio": 6.0}   # g/m, incl. plugs
