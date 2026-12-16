@@ -78,6 +78,11 @@ nightly self-review. You have full shell access on this Pi. Work in `~/gene`.
   memories (12/12 vs mostly "I don't know" with them after the words). `chat_sentences` strips echoed lines.
 - `gene_tts.py`: Gene's voice (`piper/voices/gene.onnx`, his own trained Piper voice - never replace it)
   plus per-phoneme mouth shapes (visemes) for the jaw.
+- AMOLED eyes (2026-11-16): with the 1.75" AMOLED boards instead of HDMI screens, `gene_eyes.py` hands over to
+  `gene_eyes_amoled.py` (`--amoled`, `GENE_EYES=amoled`, or Espressif boards in /dev/serial/by-id at start). Each board draws
+  the eye itself (`firmware/gene_eye/` in the Gene 1.0 repo); this sends faces, lids, progress, swap, tilt and a shared
+  blink/glance clock as JSON lines, and writes pokes from the boards' touch to state/poke.json. A board knows its side
+  (`gene_eyes_amoled.py --set-side left --port /dev/ttyACMx`, once). Log: `journalctl --user-unit gene-eyes`.
 - `gene_eyes.py`: Gene's eyes, run by `gene-eyes.service` (user unit, SYSTEM python `/usr/bin/python3`: it needs
   GTK + python3-gi-cairo, which the venv doesn't have). One fullscreen round eye per connected monitor, ordered left
   to right, hotplug-aware; the drawing is a cairo port of the eye screens in the Desktop head sim. Gene's model starts

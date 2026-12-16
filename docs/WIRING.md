@@ -113,7 +113,7 @@ Each Waveshare ESP32-S3-Touch-AMOLED-1.75 board is a whole eye: panel, touch, ES
 
 - The Pi 5 has 4 USB-A ports: two for the eyes, one for the U2D2, one spare. Keep `usb_max_current_enable=1`. The sim's power table estimates 1.6 W peak for the pair (not measured): meter one board at full white before relying on it.
 - Zip-tie each lead to the harness tongue under the board, so a tug stops at the harness and not at the board's socket.
-- Software: the Pi no longer drives the eye pictures. The boards show up as two USB serial ports; the eye drawing runs on each board's ESP32-S3, and the Pi sends it the expression, lids, gaze and tilt. Touches on the glass come back on the same lead. Tell the boards apart by their USB serial number or the port path (`/dev/serial/by-path/`), not by `ttyACM0`/`ttyACM1` order. This firmware isn't written yet.
+- Software: the Pi no longer drives the eye pictures. The boards show up as two USB serial ports; the eye drawing runs on each board's ESP32-S3, and the Pi sends it the expression, lids, gaze and tilt. Touches on the glass come back on the same lead. Each board stores which eye it is (`{"side":"left"}` once over serial), so `ttyACM0`/`ttyACM1` order doesn't matter. Firmware: [`firmware/gene_eye/`](../firmware/gene_eye/); Pi side: `software/pi/gene/gene_eyes_amoled.py`.
 - Nothing else changes: the cameras, CAM/DISP ports and their cables are the same for both eye options.
 
 Not covered yet: the slip ring's fixed-side wires below the neck base, and where the power switch goes in the skull.
