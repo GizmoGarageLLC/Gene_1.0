@@ -916,4 +916,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    # 1.75" AMOLED eye boards (USB serial) instead of HDMI screens: gene_eyes_amoled.py drives them from the same state.
+    # Chosen by --amoled / GENE_EYES=amoled, or when boards are plugged in at start-up.
+    import glob
+    if "--amoled" in sys.argv or os.environ.get("GENE_EYES") == "amoled" or glob.glob("/dev/serial/by-id/*Espressif*"):
+        import gene_eyes_amoled
+        gene_eyes_amoled.main()
+    else:
+        main()

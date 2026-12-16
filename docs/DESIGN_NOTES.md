@@ -52,19 +52,20 @@ Retired, do not print: `GeneTop_v6_neck` (v7 is v6 + clearances), `GeneTop_v3_*`
 | Talking mouth opening, on the neck | **53 %** of full visemes (~12 deg on "ah", 14 max): servos never max out, 20 % reserve. Yelled ("!") x1.6 -> ~20 deg, brief strain OK |
 | Talking mouth opening, head on its jaw | **28 %** (~6 deg on "ah", 7 max), same criterion. Yelled -> ~11 deg at 95 % of available torque |
 
-Weight and servo load (estimate, `tools/mass.py` -> `tools/web/mass.json`, 2026-10-30):
-about 1316 g / 2.9 lb as the sim shows it (flashlight, no handle, no neck); skull side
-1035 g, jaw + hubs + pins 281 g. Skull CoM 40 mm in front of the pivot and 9 mm above it; jaw
+Weight and servo load (estimate, `tools/mass.py` -> `tools/mass.json`, 2026-10-30):
+about 1315 g / 2.9 lb as the sim shows it (flashlight, no handle, no neck); skull side
+1034 g, jaw + hubs + pins 281 g. Skull CoM 40 mm in front of the pivot and 9 mm above it; jaw
 CoM 77 mm in front and 72 mm below. Holding torque against the pair's 1.04 N.m stall:
 on the neck 0.21 N.m (20 %) with the jaw shut; standing on the jaw, 0.40 N.m (39 %) just
-off closed, easing to 0.19 N.m at 50 deg. Printed parts are estimated from volume + area at
+off closed, easing to 0.19 N.m at 50 deg. The power bank setup (`GENE_POWER=powerbank python
+mass.py` -> `tools/mass_pb.json`) comes to about 1262 g, with the same torques to within 0.01 N.m. Printed parts are estimated from volume + area at
 the BOM settings and bought parts from typical weights, so expect +/-15 %: weigh the real head
 and rerun. Printing the jaw with 2 walls / 15 % instead of 4 / 22 % cuts it from ~261 to ~162 g.
 
 ## Assembly order
 
 1. Eyes: glue the display carriers into the barrels from inside (they are a slip
-   fit), fit the displays, glue the retainers behind them (rest each retainer on the LCD, don't press it, or the screen shows pressure marks).
+   fit), fit the displays with their driver boards snapped into the eye board cradles, and glue each cradle into its carrier (see *Eye board cradle*; it replaces the retainer).
 2. Cameras: fit each camera into its black bezel, press the ribbon into the
    slit on the back of the bezel's spoke (no threading - the camera stays on
    its cable) and through the barrel's inboard slot, push the bezel onto the ridge,
@@ -73,23 +74,26 @@ and rerun. Printing the jaw with 2 walls / 15 % instead of 4 / 22 % cuts it from
 3. Battery unit on the bench: pack in the tray (2 straps), deck on (4 x M3x10),
    bucks, BMS and charger on the deck. Lift the whole unit straight up through the
    open bottom of the skull into the dome.
-4. Drive: servos onto the v2 brackets (4 x M2x8 each), brackets onto the skull
+4. Drive: on the bench, bolt a drive coupler (hub) onto each servo horn first (4 x M2x12 each), D-bore
+   flat at the top with the horn at its centre mark. Then servos, couplers on, onto the v2 brackets (4 x M2x8 each), brackets onto the skull
    walls (2 x M3x16 each, then 2 x M2x16 hex bolts each in from outside the skull,
    M2 nut in the foot's hex pocket). Lower the tray onto the bracket pads, 4 x M3x12 up
    through the pads.
 5. Pi: GPIO ribbon's female end onto the header, Pi onto the v6 shelf with the
    header along the front edge (4 x M2.5x12 + nuts). Route the ribbon up in front
    of the battery tray. Drop an M2 nut into the slot in each of the shelf's 4 cubes, push the shelf up into the skull with the cubes in the divots until they stop, then 4 x M2x12 hex bolts in from outside the skull.
-6. Crown: push the ribbon's male plug up into the crown insert's pocket, drop the
-   insert into the slot, 4 x M2x12 hex bolts. With the handle: bridge handle on
+6. Crown: push the ribbon's male plug up into the crown insert's pocket from below
+   until both end hooks click (ribbon off to either side), drop the insert into the slot, 4 x M2x12 hex bolts. With the handle: bridge handle on
    top, 4 x M3x16 socket heads instead.
-   Optional, after the crown: either press the GPIO cover into the well (notch to the
+   Optional, after the crown: either press the GPIO cover into the opening (notch to the
    rear), or fit the GPIO flashlight (see *GPIO flashlight and GPIO cover* below).
-7. Jaw: slide the bare jaw up from below so the arm bores line up with the skull
-   sockets (no flexing the arms). Push each pin (printed in PETG or tougher) in from outside, D-shaft first,
-   through the arm and the socket until the hex head seats flush in the arm's hex
-   pocket. Hubs onto the D-shafts (grub screws), hubs bolted to the horns (4 x M2x12
-   each), then an M3x5 grub screw into the back edge of each arm to lock its pin.
+7. Jaw: **home the servos first** (cables in, both XL330s to home = jaw closed, torque on) and check
+   each coupler's D-bore flat is at the top. Slide the bare jaw up from below, closed, so the arm bores line up
+   with the skull sockets (no flexing the arms). Push each pin (printed in PETG or tougher) in from outside, D-shaft first,
+   through the arm and the socket into the coupler, flat to flat, until the hex head seats flush in the arm's hex
+   pocket. Grub screw each coupler onto its D-shaft, then an M3x5 grub screw into the back edge of each arm to lock its pin.
+   If a pin won't go in, don't force the jaw or the servo round: fix the coupler's angle with the servo's
+   Homing Offset, or re-turn the coupler on the horn (90 deg steps). The jaw must sit closed at home on both sides.
 8. Neck: yoke up under the rear rim, 5 x M3x16. Feed the slip ring's rotating
    wires up the tube bore. Bearings into the base, tube into the bearings, collar
    on underneath (M3 set screw), slip ring onto the base floor (3 x M3x8). Base to
@@ -101,7 +105,7 @@ and rerun. Printing the jaw with 2 walls / 15 % instead of 4 / 22 % cuts it from
 - Wiring for the power switch once its hole exists.
 - A drive for the neck rotation, and the body/stand the neck base bolts to.
 - Assumed sizes to check against real parts: 2.1" round LCDs, eye cameras,
-  speakers, the GPIO ribbon's male plug, the slip ring.
+  speakers, the slip ring.
 
 ## Verified (last full check)
 
@@ -272,7 +276,8 @@ of the 56.80 ridge, so the ridge frames the screen.
 | File | What | Print |
 |---|---|---|
 | `eye_display_carrier.stl` | Cup, OD 60.50 x 12 long. Aperture 53.80, pocket 56.00 x 10.0 (**56.60 since 2026-10-30**), cable slot at the bottom | 2 |
-| `eye_display_retainer.stl` | Ring OD 55.80 ID 46.0 x 3.0, traps the module in the cup | 2 |
+| `eye_display_retainer.stl` | Ring OD 55.80 ID 46.0 x 3.0, traps the module in the cup. **Superseded 2026-11-10 by the eye board cradles `eye_display_cradle_L.stl` / `_R.stl`** | - |
+| `eye_display_cradle_L.stl`, `_R.stl` | Eye board cradles (handed, lead-in chamfers): LCD stop ring + cage + snap seat for the 57 mm driver board + lead tie plate (see below) | 1 + 1 |
 | `mocks/display.stl` | The module itself, for fit checking only - do not print | - |
 
 Verified: carrier and module clear both barrels and the skull, 0 of 6000
@@ -288,7 +293,138 @@ The carrier is a slip fit, not an interference fit: 0.106-0.109 mm radial
 clearance to the bore at its tightest (full-assembly check). Glue it with CA;
 the ridge takes the forward load. Glue the retainer too - nothing holds it axially.
 
+## Eye board cradle (2026-11-10)
+
+`tools/eye_cradle.py` -> `eye_display_cradle_L.stl` / `_R.stl`, `print/parts/24_eye_display_cradle_L_x1.stl` / `_R_x1.stl`, `print/plates/Plate11_eye_cradles.3mf`.
+
+**Why:** the LCD flex kept breaking. Nothing held the driver board: it hung on the LCD's 40-pin flex and on the
+HDMI/USB leads, so every tug on a lead and every head turn worked the flex. The cradle makes LCD + board one rigid unit,
+so the flex is bent once at assembly and never moves again, and the leads are tied to the cradle, not the board.
+
+It replaces the retainer ring. Eye axis along Y:
+
+| Zone | Size | Job |
+|---|---|---|
+| Front ring | r 23.0-28.1, Y -91.6 to -84.1 | In the carrier's 56.60 seat, 0.2 mm behind the glass (the real LCD is 2.3 thick, back at Y -91.8): stops it falling back without pressing it. Glued to the carrier's two side walls |
+| Shoulder | r 28.1-29.1 at Y -84.1 | Sits on the carrier's back face, so pushing the cradle home sets that 0.2 mm gap |
+| Cage | r 27.0-29.9, Y -84.1 to -76.0 | Open +/-42 deg at the top, so the flex can fold down to the board's connector |
+| Board seat | 57.4 bore, Y -76.0 to -72.4 | PCB front face on the cage end at Y -76.0 (3 mm further forward than the old -73 target, so the flex has more slack, not less). Two snap fingers at +/-X (9 wide, 1.2 thick, 9 mm long, 0.55 barb) click over its back face. Open +/-40 deg at the bottom for the plugs, and at the top for the FPC connector |
+| Tie plate | 35.6 x 13.5 x 2, 0.5 mm under the flat plug-end boards | On two side webs. The plug ends can't drop out of the board, and 2 pairs of zip-tie slots take the two flat ribbons, so a pull on a lead stops at the plate |
+
+The board's 4 x M2.5 holes aren't used, so their positions don't matter (they're only known from the seller's sketch).
+**Handed (L / R):** the leads' flat plug ends are 12-16 mm wide, so the plate's webs sit 16.5-18 mm either side of the eye axis, which is where the
+barrel's lower outboard wall is. Each cradle is cut back 1 mm from its own eye's skull only: the inboard web (towards the nose) stays whole and
+carries the plate, the outboard one is trimmed. One dimple under the plate = L (the -X eye, Gene's right), two = R.
+
+**Leads (2026-11-10):** the eye leads bought are chenyang flat FPC cables (micro-HDMI to mini-HDMI, and USB-A to micro-USB). Each board
+end is a 90 deg plug on a small flat PCB (ZIF latch for the 0.1 mm ribbon) lying under the board's edge connector, the ribbon leaving
+along the eye axis. The micro-USB end is UP-angled and the HDMI end was DOWN-angled, so the two ribbons left in opposite directions and the
+HDMI one doubled back towards the LCD, a sharp fold in a thin flat cable. Both now run back into the head: a mini-HDMI UP-angled
+end (NGFF CN-017-UP, 5-pack, bought 2026-11-10) replaces the HDMI one on the same ribbon. `mocks/display_driver_board.stl` models
+the ends (HDMI 16 x 15.5 x 4, USB 12 x 13.5 x 3.5, from the listing photos, rounded up) and both ribbons to Y -59.5; `route.py` carries them
+to the Pi (micro-HDMI 0/1, and two USB-A ports for power). Bench-build each eye: snap the board into the cradle, plug in the leads and tie them
+to the plate, plug the LCD flex into the board, drop the LCD into the carrier from behind (flex up), push the cradle in after it until
+the shoulder seats, and glue the front ring to the carrier's side walls with CA. Print in PETG, 4 walls, front ring down, no supports.
+Plug both leads in on the bench before the board goes in, both ribbons running back, and zip-tie them to the plate.
+
+**Lead-ins (2026-11-10):** 0.8 x 45 deg on the front ring's outer edge (finds the carrier seat), 1.0 x 45 deg on the cage's front outer edge
+(the shoulder still bears on the carrier at r 28.3-28.9) and 0.6 x 45 deg inside the board seat's mouth. Push-in check (cradle + board + plug
+ends, against the skull, carrier, LCD, bezel and camera, i.e. what is in the head when the eyes go in): it slides straight along the eye axis
+for the last **11 mm** on both eyes, never closer than 0.2 mm (front ring in the carrier seat); further back, its outboard side meets the
+barrel's closed back end at Y -61.5. The front ring needs the last 7.5 mm, so bring the unit up through the open bottom, square it to the eye
+and push straight home. Fit the eyes before the Pi shelf: with the TTL interface in, the left eye only has 4.5 mm of straight run. 10.69 cm3 each.
+**Way in** (`tools/eye_cradle_path.py`; found by a search over turn and offsets, then checked at 0.25 mm / 0.25 deg on both eyes, 0 contacts):
+lift the cradle + board up through the open bottom to just behind the eye, about 10 mm toward the nose with its front turned about 11 deg toward
+the nose (the rise from 90 mm below is clear); slide it forward into the barrel, ease it out onto the eye's axis, straighten it about 8 mm short and push
+straight home. It can't go straight up and in: the space under each eye is narrower than the 60 mm unit, and the barrel's outboard back end is closed.
+
+Mocks: `mocks/display.stl` is now the real panel (R28.09 circle + the flex ledge at the top, 2.3 thick; old 55.4 x 5.2 disc kept as
+`tools/retired/display_mock_before_cradle.stl`). `mocks/display_driver_board.stl` is now turned 180 deg (plugs down, as built)
+with the PCB front face at Y -76, and is in the assembly (`dboard_L/R` in `parts.py`); the old flex-down copy is
+`tools/retired/display_driver_board_flexdown.stl`. Display cable routes in `route.py` now start at the HDMI plug.
+
+Checks (`check.py`, both power setups): cradle to skull 0.65 mm, board with plug ends and ribbons to skull 1.80, cradle to LCD 0.20, cradle to TTL interface 2.0,
+left-eye ribbons to the TTL interface 1.50 (they lift over it just behind the plate); cradle seated on the carrier and board seated in the cradle (0 gap, 0 overlap). No other pair changed.
+All round each eye (30 deg sectors, cradle + board + plug ends + ribbons to every other part): outboard 0.75-0.94, top 1.17-4.87, nose side 0.65-0.94,
+bottom 0.96-4.83 (1.50 to the TTL board on the left eye), outboard low 0.78-0.94 mm; the tightest are the cage in the barrel bore, a slip fit. The display mock's ledge overlaps the
+ledge relief by 10.7 mm3 per eye, the same figure the boxy ledge outline gave in *Skull v7 ledge relief* (the real ledge is rounder). Jaw
+sweep unchanged (cradles and boards >= 9 mm from the jaw at every angle). `route.py`: 16/16 cables routed (17/17 with the power bank), now with the two
+eye power ribbons: HDMI 111 / 123 mm, USB 58 / 136 mm, all within the 0.5 m leads bought; the USB runs' last few mm show as an overlap with the Pi because its mock is a solid block, ports included.
+Every other run unchanged. Mass: cradles ~2 x 11 g PETG; head total 1353 g (the two power leads are now counted).
+
 ---
+
+## Alternative eyes: 1.75" AMOLED boards (2026-11-10)
+
+`tools/eye_amoled.py` -> `eye_amoled_harness.stl`, `mocks/display_amoled175.stl`. A proposal, not yet printed or bought.
+
+**Why:** an all-in-one round screen (panel, controller and USB on one board) removes the LCD flex that kept breaking, the
+driver boards and all four flat HDMI/USB ribbons. The barrel limits the size: 59.00 front tube, 56.80 ridge, 60.60 rear bore, so
+a unit must be round and under about 60 mm. Integrated 2.1" boards (Waveshare ESP32-S3-Touch-LCD-2.1 at 75 mm, the 2.1" USB
+monitor at 73 mm) don't fit. The Waveshare **ESP32-S3-Touch-AMOLED-1.75** (466 x 466 AMOLED, touch, one USB-C) is 48.96 dia x
+10.40 deep (Core Electronics listing). The 1.85C (58 x 17) would fit with 1.3 mm a side; the 1.28 is too small for the pupil.
+
+**Harness** (same part both eyes, replaces the carrier and cradle): the old carrier's outside (OD 60.50, front face on the
+ridge at Y -96.10, slip fit, CA), stepping to 59.80 behind Y -84.10 like the cradle cage. Front lip with a 45.20 aperture over the
+44.45 active area; the glass sits where the LCD's does (Y -94.10 in the eye frame, -109.10 in the head since the eyes came 15 mm forward), so the camera, bezel and pupil don't move. Seat bore 49.40 (0.22 a
+side) on 6 ribs, two snap fingers at +/-X over the board's back edge, bottom open for the USB-C lead and a 16 x 11 tongue behind
+with two pairs of zip-tie slots. 8.85 cm3 (carrier + cradle were 12.5). Black PETG, 4 walls, lip down, no supports.
+
+**Checks** (`check.py` with `GENE_EYES=amoled`, both power setups): 0 overlap with every part; harness to skull 0.05 mm (the
+slip fit), board to skull >= 3.0 mm; slides straight in (about 34.5 mm since the eyes came forward and the old ridge went; the cradle needed a turn). `route.py`: one 4 mm
+USB-C lead per eye to a Pi USB-A, left 68 mm (buy 150), right 147 mm (buy 200), >= 1.2 mm from every part apart from the last
+few mm into the Pi mock (a solid block, as with the LCD power leads). Mass (default sim build: GPIO cover, no flashlight or neck): 1272 g with the pack, 1224 g with the power bank
+(53 g less than the LCD eyes; boards assumed ~25 g each).
+
+**Assumed, check before printing:** board dia and depth, USB-C centred on the back with a 90 deg plug pointing down (mock
+plug 12 x 6.5, reaching 22 mm below the axis). All are parameters at the top of `eye_amoled.py`.
+
+**Software:** these are not HDMI monitors. Full frames over the ESP32-S3's 12 Mbit/s USB would be ~2-3 fps at 466 x 466, so
+the eye drawing in `gene_eyes.py` has to be ported to the board; the Pi then sends the expression, lids, gaze and tilt over USB
+serial, and pokes come back from the board's touch on the same lead. The lit area is 44.45 mm instead of 53.34, so the camera
+hub covers r < 0.41 of the screen instead of 0.34.
+
+**Sim:** `sim/head_sim.html` now switches battery and eye screens in its Setup panel (replacing `head_sim_powerbank.html`).
+It opens with Gene on a desk (jaw on the table, no neck), the GPIO riser plug and cover fitted, and no flashlight, camera POV or FOV
+cones; those are a click away. `mass.py` weighs that same default build.
+
+## Eyes 15 mm forward in their barrels (2026-11-10)
+
+`tools/skull_v7_eyes_forward.py` (run after `skull_v7_ledge_relief.py`), `EYE_DY = -15` in `parts.py`. In front of the pupil rings
+the barrel was empty for 30 mm; the whole eye stack (camera, bezel, pupil, display, carrier and cradle, or the AMOLED harness) moves
+forward half of that. The ridge moves to Y -114.60..-111.10, the bore behind it opens to the rear bore's 60.60, the flex-ledge
+relief and the inboard camera-ribbon slot run 15 mm further forward. The outside is unchanged (depth maps from 13 directions). Skull
+573.98 -> 567.42 cm3, one watertight solid. The eye STLs stay in their old eye frame; `parts.py`, `route.py` (eye cable start
+points) and the sim page (screen, lens and beam positions) shift them by `EYE_DY`. Old skull kept as
+`tools/retired/GeneTop_v7_before_eyes_forward.stl`.
+
+**Decision: two skulls, one per eye option.** The 2.1" LCD eyes don't fit the forward skull. Moved forward, the bottoms of the cradle
+and driver boards (plugs at r > 30, Z -30) run into the bottom of the barrel wall: cradle R 203 mm3, driver boards 52 / 31 mm3. Before
+the move all three were 0.6-1.8 mm clear. The LCD flex ledge at the top of the glass would also overlap 21.5 mm3 a side, against
+10.7 before. So:
+- `skull.stl` (print `01_skull_x1.stl`, Plate 1): eyes 15 mm forward, for the **1.75" AMOLED** eyes.
+- `skull_lcd.stl` (print `01_skull_LCD_EYES_x1.stl`, Plate 1 LCD): the skull from before this change, eyes in the old place, for
+  the **2.1" LCD** eyes. It is a byte-for-byte copy of `tools/retired/GeneTop_v7_before_eyes_forward.stl`, 573.98 cm3.
+
+`parts.py` loads the skull that matches `GENE_EYES` and sets the eye shift per option: -15 mm for AMOLED, 0 for LCD. `route.py` and
+the sim do the same. The sim moves the whole eye rig (lenses, screens, POV cameras and beams) by -15 mm when AMOLED is picked.
+`eye_cradle.py` cuts the cradles against `skull_lcd.stl`, so the LCD cradles, their print files and Plate 11 are unchanged from
+`3a57384`. The LCD setups' check, route and cable results are identical to the ones from before the move. The 10.7 mm3 LCD flex-ledge
+overlap is the mock's ledge being boxier than the real one; the ledge relief covers it. **Any later change to the shared parts of the
+skull (shell, crown, neck pilots, ports) has to be made to both skulls.**
+
+Cables:
+
+| Run | LCD eyes (old skull) | AMOLED eyes (forward skull) |
+|---|---|---|
+| Camera L ribbon | 131 mm, buy 200 | 144 mm, buy 200 |
+| Camera R ribbon | 151 mm, buy 250 | 163 mm, buy 250 |
+| Display L power / Eye L USB-C | 58 mm, buy 100 | 68 mm, buy 150 |
+| Display R power / Eye R USB-C | 136 mm, buy 200 | 147 mm, buy 200 |
+| Display L / R HDMI | 111 / 123 mm, buy 200 | none |
+
+Mass, default sim build (GPIO cover on, no flashlight, handle or neck): pack + LCD 1326 g, power bank + LCD 1275 g, pack + AMOLED 1272 g,
+power bank + AMOLED 1224 g.
 
 # Pi 5, speakers, and eye cameras
 
@@ -510,6 +646,12 @@ eye barrels 2.9 mm); jaw sweep unchanged.
 
 The pack is meant to stay in the head; it charges through the USB-C port in the lower back of the skull (see *Skull v7 USB-C charge port*).
 
+**Secondary setup: bought power bank (2026-10-25)** (`tools/battery_powerbank.py`; select it in `parts.py` with `GENE_POWER=powerbank`). This replaces the pack, BMS and charger with an INIU Pocket Rocket P50 (10000 mAh, 45 W, 83.6 x 53.1 x 25.4 mm). One USB-C output goes into a 15 V PD trigger, which feeds the same switch, fuse and two D36V50F5 bucks; the charge-port extension plugs into the bank's in/out USB-C. The old tray's cavity (76 x 67.5 x 22.5) holds no 10000 mAh bank, so the free space was voxelised with the pack, tray, deck and boards removed (1 mm grid, "free" meaning shell on both X sides and above). That showed far more room across the head than fore-aft: a 101 x 57 x 29 box (bank + walls + plug zone) fits centred on X with its floor on the bracket pads, at Y centre -58..-24.
+- **Tray** (`battery_tray_pb.stl`, 38.8 cm3): 6 mm floor on the bracket pads (Z 14..20). The front M3s land under the bank, so they get 5 mm pilots in the floor and take **M3 x 10**. Two low rear arms (Z 14..24) run out to the rear pads: 9 mm pilots, **M3 x 12**. A lightening pocket is cut from the top, and the bank sits on the rim round it, so there is no bridging and no support. The bank bay is X -48.8..35.8, Y -54.55..-0.45, with walls to Z 32 on three sides. The +X end is open and the floor runs on to X 52 under the plugs. There are 4 deck posts: the front pair at X +/-18, Y -59 (at X 30 the front post hit the inner face above the right eye while the unit lifted in; X -20..20 is clear), the rear pair at X -44 / 30, Y 3.6.
+- **Deck** (`battery_deck_pb.stl`, 13.2 cm3): plate Z 46..48.5, which clamps the bank down through a 1 mm foam pad. It stops at the bank's port end, so the plugs stay open above. Bays: 2 x 26.4 for the bucks at X -21.2 and +14.2, Y -38 (35.4 apart so they share the middle zip-tie slot; at +/-14.5 each buck's inner slots sat under the other buck), and a 33 x 15 trigger bay at X 0, Y -12. Same zip-tie slots as the pack deck. 4 x M3 x 10 down into the posts.
+- **Checks:** `check.py` gives 0 overlap; skull gaps are tray 1.41, deck 1.50, bank 2.44; the tray seats on both brackets. Jaw sweep from -5 to 60 deg: >= 5.0 mm to the tray. The whole bench unit (tray + bank + deck + boards) lifts straight up 130 mm from below the rim to its seat without touching the skull or insert. `occ_all.py` + `route.py` route all 15 runs (`cables_pb.json`): charge port -> bank 108 mm (buy 200, though the extension's own 30 cm lead does it), bank -> trigger 72 mm (buy 150), Pi buck -> Pi 200, servo buck -> servo R 150, slip ring -> deck 200. Exact tube check: all clear apart from the camera L ribbon's 0.1 mm3 touch at the camera, which is the same with the pack. The bank's port positions are not known, so the mock fills its whole +X end face out to 14 mm.
+- The +X end of the bank needs to be its port end. If your unit's ports are on a long side instead, it won't fit this tray.
+
 ---
 
 # Camera pupils
@@ -528,8 +670,9 @@ rather than moving the pupil off the lens.
 
 # GPIO flashlight and GPIO cover (optional)
 
-Built by `tools/gpio_flashlight.py` (run with cwd = tools). Both use the crown insert's
-GPIO well (pins in a 52.2 x 6.4 well centred X 1.25, Y -46.5; pin tips Z 85.5).
+Built by `tools/gpio_flashlight.py` (run with cwd = tools). Both use the opening over the
+ribbon plug's shroud (6.45 x 56.2 centred X 1.25, Y -47.5; shroud floor Z 78.4, pin tips
+Z 84.4; see *GPIO plug snap fit* below).
 
 | File | What | Print |
 |---|---|---|
@@ -538,7 +681,7 @@ GPIO well (pins in a 52.2 x 6.4 well centred X 1.25, Y -46.5; pin tips Z 85.5).
 | `mocks/gpio_header.stl` | The flashlight's 2x20 female header, fit check only | - |
 
 **Flashlight mount.** A standard 2x20 female header (8.5 mm body) goes upside down onto
-the crown pins and sits on the ribbon plug's body (Z 79.5..88.0). The crown bulges up to
+the crown pins, inside the plug's shroud, and sits on its floor (Z 78.4..86.9). The crown bulges up to
 3 mm above the header in the middle of the well, so the saddle has a tongue (6.0 wide in
 the 6.4 well) that reaches down to the header's top with a 0.3 mm glue gap. The header's
 solder tails point up into a 4 mm cavity in the tongue. A 4 x 2.5 mm channel under the
@@ -567,10 +710,10 @@ against about 2 lux from both eye screens at full white. Dim it with PWM, e.g.
 `gpiozero.PWMLED(12)`. **Which crown pin is which depends on how the ribbon was folded
 under the crown**, so find 5 V and GND with a meter on the powered head before soldering.
 
-**Cover.** 6.2 x 51.9 mm, top trimmed flush to the crown. Its skirts (1.1-1.4 mm) go down
-either side of the pins, clearing the real pin field (rows at +/-1.27, 0.64 square) by
-0.35 mm, and stop 0.6 mm above the ribbon plug. Four 1 mm crush ribs give 0.1 mm
-interference per side. The notch at the rear end (Y -20.5) takes a fingernail or a small
+**Cover.** 6.2 x 55.9 mm, top trimmed flush to the crown. Its skirts (1.1-1.4 mm) go down
+into the plug's shroud either side of the pins, clearing the real pin field (rows at +/-1.27,
+0.64 square) by 0.35 mm, and stop 0.6 mm above the shroud floor. Four 1 mm crush ribs give
+0.15 mm interference per side in the shroud (6.30) and 0.08 in the crown opening. The notch at the rear end (Y -20.5) takes a fingernail or a small
 flat screwdriver.
 
 Verified: the flashlight clears the skull by 0.20 mm, the insert by 0.20, the ribbon plug
@@ -596,9 +739,9 @@ Screw positions (X,Y): (-10.26,-90) (12.76,-90) (-10.26,-6) (12.76,-6). Insert o
 ledge 5.9 mm; 8.2 mm of thread engagement in ledge + boss.
 
 **GPIO riser:** 40-pin female-to-male extension ribbon (20 cm). Female end on the Pi
-header; the male IDC plug (assumed body 56 x 8.9 x 7.6, pins 6 mm) pushes up into a
-pocket in the insert, centred Y -46.5, pins in a 52.2 x 6.4 well with tips 1 mm below
-the lowest surface over the well. Add-ons plug in from the top with a 2x20 female header.
+header; the male IDC plug clicks up into a pocket in the insert (see *GPIO plug snap fit*
+below; until 2026-10-30 an assumed 56 x 8.9 x 7.6 bare-pin plug sat in a plain pocket and
+needed glue). Add-ons plug in from the top with a 2x20 female header.
 The Pi is now mounted with its GPIO along the FRONT edge (USB/Ethernet at -X). Ribbon
 route: forward off the header, straight up in front of the battery tray (X +/-25.5,
 Y -61..-59.6; 1.1 mm to the tray, 1.2 mm to the eye barrels), twisted on edge under the
@@ -608,6 +751,37 @@ Verified: insert and handle clear everything (seating contacts only, 13 um and 5
 all new parts single watertight bodies.
 
 The old `GeneHead_top_handle.stl` (twist-lock) is retired.
+
+## GPIO plug snap fit (2026-10-30)
+
+`tools/crown_idc_snap.py` (run with cwd = tools; reads `tools/retired/crown_insert_before_idc_snap.stl`,
+writes `crown_insert.stl`, `crown_meta.json`, `print/parts/13` and Plate 5; then rerun `gpio_mocks.py` and
+`gpio_flashlight.py`). The ribbon bought is the UCTRONICS U6033 (Amazon B07D991KMR). Its male end is a standard
+shrouded 2.54 mm male IDC plug. The listing gives no sizes, so the outline is Wurth's drawing of the same part
+(WR-BHD 612 040 258 21), which matches a retailer's 61.1 x 8.3 x 13 for the generic plug: **61.10 long over
+the cover's end arms, 8.40 wide, 13.0 tall assembled, shroud cavity 56.10 x 6.30, 6.30 deep**. The ribbon is
+clamped across the underside and leaves one long side horizontally, about 3 mm above the bottom.
+
+- Old sleeve and pocket gone. New pocket 61.5 x 8.8 (0.2 a side), centred X 1.25, **Y -47.5** (1 mm
+  forward, so the crown is still 1.35-1.47 mm thick over the longer plug's ends). The plug sits at Z 71.7..84.7.
+- Top stop: the pocket's roof is a lip over the shroud walls (1.2 mm a side, 2.5 at the ends), with a
+  6.45 x 56.2 opening over the cavity. Pulling an add-on off pushes the plug into this lip.
+- Side walls 1.6 thick hug the shroud down to Z 77.2 only, so the ribbon can leave either side
+  (at least 1.5 mm clear above it). The plug fits either way round.
+- Snap: a finger at each end, 7.2 wide x 1.6 thick, rooted at Z 83.5 in a slot (1.4 behind, 1.0 each
+  side, roofed by 1.3-1.5 mm of crown), free length 12.2. Its hook reaches 0.8 under the plug's end,
+  past the ribbon's edges (4 mm clear), catch face flat at Z 71.6 (0.1 mm play), with a 1.4 tall lead-in
+  below. Bending strain at full deflection 1.3 %, fine for PLA or PETG. Pressing a header onto the pins
+  loads the hooks; the catch is square, so they don't pop.
+- Fitting: clip the plug in on the bench, then drop the insert into the slot with the plug and fingers
+  hanging through the ledge (they clear it). To release, push both fingers outward from below with a
+  small screwdriver.
+- Checks: insert one watertight solid (18.69 cm3, was 21.46). It touches the plug only at the lip;
+  nothing else in the head comes within 3 mm of the fingers. The GPIO ribbon's last leg in `route.py` now
+  rises on edge beside the plug's +X side to Z 75.2 and turns in: 2.0 mm from the insert, clear of
+  everything else. All 14 cable runs still route. The flashlight's header now sits on the shroud floor,
+  1.1 mm lower than before; the flashlight, cover and header mock were regenerated (`print/parts/18`,
+  `19`, Plate 7).
 
 ---
 

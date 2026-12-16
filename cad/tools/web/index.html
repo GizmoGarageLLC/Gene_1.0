@@ -205,6 +205,8 @@
     .stepcard{max-height:calc(100% - 44px); font-size:12px}
     .steps > li{grid-template-columns:1fr; gap:6px}
   }
+  /* setup switch: content for one setup only carries v-pack / v-pb (battery) or v-lcd / v-am (eye screens) */
+  html:not(.pb) .v-pb, html.pb .v-pack, html:not(.am) .v-am, html.am .v-lcd{display:none!important}
 </style>
 
 <header>
@@ -239,6 +241,21 @@
   </div>
   <aside>
     <div class="grp">
+      <span class="lbl">Setup</span>
+      <div class="row" role="group" aria-label="Battery">
+        <button type="button" id="sPack" aria-pressed="true">2S2P pack</button>
+        <button type="button" id="sBank" aria-pressed="false">Power bank</button>
+      </div>
+      <div class="row" role="group" aria-label="Eye screens">
+        <button type="button" id="sLcd" aria-pressed="true">2.1&Prime; LCD</button>
+        <button type="button" id="sAmoled" aria-pressed="false">1.75&Prime; AMOLED</button>
+      </div>
+      <div class="readout"><span class="v-pack">2S2P 18650 pack in a strapped tray, with BMS and charger.</span><span class="v-pb">INIU P50 power bank clamped in its tray, with a 15&nbsp;V PD trigger.</span>
+        <span class="v-lcd">2.1&Prime; LCDs with separate driver boards in carriers and cradles, on HDMI. Own skull (<span class="mono">skull_lcd.stl</span>), eyes 15&nbsp;mm further back.</span><span class="v-am">1.75&Prime; AMOLED ESP32-S3 boards, one printed harness and one USB-C lead per eye. The current skull, eyes 15&nbsp;mm forward.</span>
+        Parts, cable routes, clearances, weights and build steps follow the setup.</div>
+    </div>
+
+    <div class="grp">
       <span class="lbl">Exploded view and build</span>
       <label class="lbl" for="explode" style="text-transform:none;letter-spacing:0;font-size:11px">Explode: <b id="explodeV" class="mono">0&nbsp;%</b></label>
       <input type="range" id="explode" min="0" max="100" step="1" value="0" aria-label="How far the parts are pulled apart, percent">
@@ -253,8 +270,8 @@
     <div class="grp">
       <span class="lbl">Mounting</span>
       <div class="row" role="group" aria-label="How the head is held">
-        <button type="button" id="mNeck" aria-pressed="true">On the neck</button>
-        <button type="button" id="mTable" aria-pressed="false">Jaw on a table</button>
+        <button type="button" id="mNeck" aria-pressed="false">On the neck</button>
+        <button type="button" id="mTable" aria-pressed="true">Jaw on a table</button>
       </div>
       <div class="readout" id="mountNote">The skull is held by the neck and the jaw swings down.</div>
     </div>
@@ -350,8 +367,8 @@
     <div class="grp">
       <span class="lbl">Eye cameras</span>
       <div class="row">
-        <button type="button" id="povbtn" aria-pressed="true">Camera POV</button>
-        <button type="button" id="cones" aria-pressed="true">FOV cones</button>
+        <button type="button" id="povbtn" aria-pressed="false">Camera POV</button>
+        <button type="button" id="cones" aria-pressed="false">FOV cones</button>
       </div>
       <div class="readout">Live views from both lenses. They turn with the head, so try Spin.</div>
     </div>
@@ -381,8 +398,8 @@
 
 <main class="report">
   <div class="summary">
-    <div class="stat"><b>41</b><span>parts placed</span></div>
-    <div class="stat"><b>129</b><span>neighbouring pairs measured</span></div>
+    <div class="stat"><b id="nParts">41</b><span>parts placed</span></div>
+    <div class="stat"><b id="nPairs">129</b><span>neighbouring pairs measured</span></div>
     <div class="stat"><b style="color:var(--ok)">0</b><span>clashes in the 0&ndash;30&deg; speaking range</span></div>
     <div class="stat"><b>35.5&deg;</b><span>first jaw contact, at the neck base (skull alone: 53&deg;)</span></div>
   </div>
@@ -473,7 +490,7 @@
         <div>
           <h3>Crown feature bay, with the Pi's GPIO brought to the top</h3>
           <p><span class="mono">crown_insert.stl</span> fills the top slot flush with the dome. Its top follows the measured rim heights on both sides of the slot, not a fitted sphere. It drops in from above onto a 4&nbsp;mm ledge the skull now has round the underside of the slot (added in v5, kept in <span class="mono">skull.stl</span>), and 4 &times; M3&times;12 countersunk screws go down into bosses under that ledge. Nothing needs reaching from inside.</p>
-          <p>In the flattest middle of the crown, the male plug of a 40-pin GPIO extension ribbon seats in a pocket from below. Its 2&times;20 pins sit in a recessed well 1&nbsp;mm below the surface, so add-ons plug in from the top. The ribbon runs from the Pi's header up in front of the battery tray and twists under the crown into the plug, with at least 1.1&nbsp;mm clear all the way. A 20&nbsp;cm cable leaves slack. The Pi now sits with its GPIO header along the front edge, facing the eyes, and USB/Ethernet at the &minus;X end.</p>
+          <p>In the flattest middle of the crown, the male plug of a 40-pin GPIO extension ribbon clicks into a pocket from below: two flexible fingers hook under its ends, and a lip over its shroud stops it at the top. The shroud's top sits at least 1.2&nbsp;mm below the surface, so add-ons plug in from the top. The ribbon runs from the Pi's header up in front of the battery tray, twists on edge under the crown and turns into the side of the plug, with at least 1.1&nbsp;mm clear all the way. A 20&nbsp;cm cable leaves slack. The Pi now sits with its GPIO header along the front edge, facing the eyes, and USB/Ethernet at the &minus;X end.</p>
           <p>The handle is optional. <span class="mono">bridge_handle.stl</span> bolts onto the insert with the same 4 screw positions (M3&times;16 socket heads through bores in its posts). The grip arches 25&nbsp;mm over the GPIO well, so add-ons stay usable with the handle on. Without it, the countersunk screws sit flush. The old twist-lock handle is retired, since the slot is now filled.</p>
         </div>
       </div>
@@ -573,13 +590,13 @@
   var PARTS=[
     {id:"skull",   name:"Skull + eye barrels", col:"--skull",   note:"v7",       clip:true},
     {id:"jaw",     name:"Jaw, twin D-shaft",   col:"--jaw",     note:"moving",   clip:true},
-    {id:"hub",     name:"Drive hubs",          col:"--hub",     note:"moving",   clip:false},
+    {id:"hub",     name:"Drive couplers",          col:"--hub",     note:"moving",   clip:false},
     {id:"bracket", name:"Servo brackets",      col:"--bracket", note:"L + R",    clip:false},
     {id:"servo",   name:"XL330 servos",        col:"--servo",   note:"2 tandem", clip:false},
-    {id:"retainer",name:"Display retainers",   col:"--retainer",note:"",         clip:false},
+    {id:"cradle",  name:"Eye board cradles",   col:"--retainer",note:"new",      clip:false, only:"lcd"},
     {id:"carrier", name:"Display carriers",    col:"--carrier", note:"top slot", clip:false},
     {id:"display", name:"2.1″ round LCDs",col:"--display", note:"mock",     clip:false},
-    {id:"dboard",  name:"LCD driver boards + HDMI/USB plugs",col:"--dboard", note:"mock", clip:false},
+    {id:"dboard",  name:"LCD driver boards + HDMI/USB plugs",col:"--dboard", note:"mock", clip:false, only:"lcd"},
     {id:"bezel",   name:"Camera bezels",       col:"--bezel",   note:"v3 black", clip:false},
     {id:"pupil",   name:"Pupil rings",         col:"--pupil",   note:"black",    clip:false},
     {id:"camera",  name:"Arducam mini cameras",col:"--camera",  note:"mock",     clip:false},
@@ -590,8 +607,8 @@
     {id:"gpio",    name:"GPIO riser plug",     col:"--gpio",    note:"mock",     clip:false},
     {id:"ribbon",  name:"GPIO ribbon route",   col:"--ribbon",  note:"40-pin",   clip:false},
     {id:"handle",  name:"Bridge handle",       col:"--handle",  note:"optional", clip:false, off:true},
-    {id:"flashlight",name:"GPIO flashlight",   col:"--flash",   note:"optional", clip:false},
-    {id:"gcover",  name:"GPIO cover",          col:"--gcover",  note:"optional", clip:false, off:true},
+    {id:"flashlight",name:"GPIO flashlight",   col:"--flash",   note:"optional", clip:false, off:true},
+    {id:"gcover",  name:"GPIO cover",          col:"--gcover",  note:"optional", clip:false},
     {id:"neck",    name:"Neck (turns with head)",col:"--neck",   note:"new",      clip:true},
     {id:"collar",  name:"Neck clamp collar",   col:"--neck",    note:"new",      clip:false},
     {id:"neckbase",name:"Neck base (to body)", col:"--neckbase",note:"new",      clip:true},
@@ -607,8 +624,8 @@
   ];
   var LABEL={shell:"Skull",brow:"Skull brow",barrel_L:"Eye barrel L",barrel_R:"Eye barrel R",jaw:"Jaw",
     hub_L:"Hub L",hub_R:"Hub R",servo_L:"Servo L",servo_R:"Servo R",bracket_L:"Bracket L",bracket_R:"Bracket R",
-    carrier_L:"Carrier L",carrier_R:"Carrier R",display_L:"Display L",display_R:"Display R",retainer_L:"Retainer L",
-    retainer_R:"Retainer R",bezel_L:"Bezel L",bezel_R:"Bezel R",camera_L:"Camera L",camera_R:"Camera R",pupil_L:"Pupil ring L",pupil_R:"Pupil ring R",
+    carrier_L:"Carrier L",carrier_R:"Carrier R",display_L:"Display L",display_R:"Display R",cradle_L:"Cradle L",
+    cradle_R:"Cradle R",dboard_L:"Driver board L",dboard_R:"Driver board R",bezel_L:"Bezel L",bezel_R:"Bezel R",camera_L:"Camera L",camera_R:"Camera R",pupil_L:"Pupil ring L",pupil_R:"Pupil ring R",
     shelf:"Pi shelf",pi5:"Pi 5",speakers:"Speakers",handle:"Bridge handle",neck:"Neck",neck_base:"Neck base",neck_collar:"Clamp collar",splitter:"GPIO splitter",ttl:"TTL interface",amps:"I2S amps",bearings:"Bearings",slip_ring:"Slip ring",insert:"Crown insert",gpio_plug:"GPIO plug",flashlight:"GPIO flashlight",gpio_header:"Flashlight header",gpio_cover:"GPIO cover",tray:"Battery tray",deck:"Deck",battery:"Battery pack",boards:"Power boards"};
 
   function strip(n){ return n.replace(/_[LR]$/,""); }
@@ -640,7 +657,9 @@
     if(k==="jaw|servo") return ["info","Flush","D-shaft end on the horn face; they turn together"];
     if(k==="hub|servo") return ["ok","Bolted","Hub on the horn, 4 × M2"];
     if(k==="bracket|servo") return ["ok","Bolted","Servo on the bracket, 4 × M2"];
-    if(k==="display|retainer") return ["ok","Seated","Retainer behind the module"];
+    if(k==="cradle|display") return ["ok","Clear","Cradle ring 0.2 mm behind the glass: stops it falling back without pressing"];
+    if(k==="cradle|dboard") return ["ok","Snapped in","Board on the cage end, two snap fingers over its back"];
+    if(k==="display|shell") return ["info","Ledge relief","LCD flex ledge in the barrel's ledge relief; the mock's ledge is boxier than the real one"];
     if(k==="pi5|shelf") return ["ok","Seated","Board on 6 mm standoffs"];
     if(k==="shelf|speakers") return ["ok","Seated","Speakers in the cradles"];
     if(k==="bezel|camera") return ["ok","Slip fit","Camera in the fixed pocket"];
@@ -648,7 +667,7 @@
     if(k==="camera|pupil") return ["ok","Clear","Lens clears the cone bore; 153 deg unvignetted"];
     if(k==="barrel|bezel") return ["ok","Slip fit","Bezel in the 59.00 front bore"];
     if(k==="barrel|carrier") return ["warn","Slip fit","Notes say interference; glue it"];
-    if(k==="carrier|retainer") return ["warn","Slip fit","Nothing holds it axially; glue it"];
+    if(k==="carrier|cradle") return ["ok","Seated","Shoulder on the carrier's back face; glue the front ring to the side walls"];
     if(k==="hub|jaw") return ["ok","Slip fit","D-bore on the D-shaft, grub screw"];
     if(k==="carrier|display") return ["ok","Clear","Aperture margin round the active area"];
     if(k==="bracket|pi5") return ["ok","Clear","16 mm port block, 4 mm standoffs"];
@@ -680,19 +699,22 @@
   var head=new THREE.Group(); head.position.set(0,-20,0); headPivot.add(head);
   var STATIONARY={neckbase:1,bearings:1,slipring:1};      // fixed to the body; the rest spins with the head
   var moving=new THREE.Group(); head.add(moving);
+  // eye screens, camera lenses, FOV cones and beams, in the LCD skull's eye frame; the AMOLED setup moves the whole rig
+  // 15 mm forward with its eyes (skull_v7_eyes_forward.py, eye_dy in parts.py)
+  var eyeRig=new THREE.Group(); head.add(eyeRig);
 
   // ---------- eye-camera POV: the two lenses are the pupils, so their views come from there ----------
-  // IMX219-class module: 62.2 x 48.8 deg. Each lens sits 31.5 mm back inside its barrel (bore dia 59),
-  // so anything wider than ~86 deg horizontal would start to see the barrel wall.
+  // IMX219-class module: 62.2 x 48.8 deg. Each lens sits 31.5 mm back inside its barrel with the LCD eyes, 16.5 with the
+  // AMOLED eyes (bore dia 59), so anything wider than ~86 / ~120 deg horizontal would start to see the barrel wall.
   var POV_VFOV=48.8, POV_ASPECT=4/3, LENS_Y=-106.3, LENS_Z=-0.32;
   var povCams=[-60.96,60.95].map(function(x){
     var c=new THREE.PerspectiveCamera(POV_VFOV,POV_ASPECT,5,6000);
     c.up.set(0,0,1); c.position.set(x,LENS_Y,LENS_Z); c.lookAt(x,LENS_Y-100,LENS_Z);
     c.layers.enable(1);                       // layer 1 = the room, only the eye cameras render it
-    head.add(c); return c;
+    eyeRig.add(c); return c;
   });
   // FOV cones for the main view, 300 mm long
-  var fovCones=new THREE.Group(); head.add(fovCones);
+  var fovCones=new THREE.Group(); fovCones.visible=false; eyeRig.add(fovCones);   // extra, off by default
   (function(){
     var L=300, hh=Math.tan(POV_VFOV/2*Math.PI/180)*L, hw=hh*POV_ASPECT;
     povCams.forEach(function(c){
@@ -743,6 +765,7 @@
     m.position.set((b[0]+b[1])/2,(b[2]+b[3])/2,(b[4]+b[5])/2); cableGroup.add(m); return m;
   }
   function loadCables(c){
+    while(cableGroup.children.length){ var o=cableGroup.children[0]; cableGroup.remove(o); o.geometry.dispose(); o.material.dispose(); }
     c.cables.forEach(function(k){
       if(!k.ok || !k.pts || k.pts.length<2) return;
       var pts=k.pts.map(function(p){ return new THREE.Vector3(p[0],p[1],p[2]); });
@@ -768,7 +791,7 @@
     cableGroup.visible=!cableGroup.visible; e.currentTarget.setAttribute("aria-pressed",String(cableGroup.visible)); draw();
   });
 
-  var povOn=true;
+  var povOn=false;                                  // extra, off by default
   var povBox=document.getElementById("pov");
   function povRect(){
     var w=stage.clientWidth,h=stage.clientHeight;
@@ -816,7 +839,7 @@
   var contactMat=new THREE.MeshBasicMaterial({color:new THREE.Color(cssVar("--contact")),side:THREE.DoubleSide,depthTest:false});
   // left/right pairs come in one file; split them by side so the exploded view can pull the halves apart.
   // The -X half stays the part's mesh, the +X half hangs off it as a child sharing its material.
-  var PAIRED={hub:1,bracket:1,servo:1,carrier:1,retainer:1,display:1,dboard:1,bezel:1,pupil:1,camera:1,speaker:1,amps:1};
+  var PAIRED={hub:1,bracket:1,servo:1,carrier:1,cradle:1,display:1,dboard:1,bezel:1,pupil:1,camera:1,speaker:1,amps:1};
   function splitX(g){
     var a=g.attributes.position.array, nL=0, i, k;
     for(i=0;i<a.length;i+=9) if(a[i]+a[i+3]+a[i+6]<0) nL+=9;
@@ -888,7 +911,7 @@
     m.rotation.x=Math.PI/2;                   // face -Y, texture up = +Z
     m.position.set(x,-94.18,-0.32);
     m.renderOrder=2;
-    head.add(m); this.mesh=m;
+    eyeRig.add(m); this.mesh=m;
   }
   EyeScreen.prototype.ease=function(goal,k){
     var p=this.p;
@@ -905,7 +928,7 @@
     // Nothing moves off-centre; gaze turns the focus ring and nudges the lids instead.
     var g=this.g, S=this.c.width, R=S/2, p=this.p, s=this.inner;
     var col=function(l,a){ return "hsla("+p.hue.toFixed(0)+","+p.sat.toFixed(0)+"%,"+Math.max(0,Math.min(100,l)).toFixed(0)+"%,"+a+")"; };
-    var HUB=0.34;
+    var HUB=EYE_HUB;                                  // 0.34 on the 2.1" LCD, 0.41 on the 1.75" AMOLED (same camera, smaller screen)
     var P=Math.max(HUB+0.02, p.pupil-0.07*pulse);      // aperture opening (dark depth round the lens)
     var I=p.iris;                                     // outer edge of the blades
     var loading=(eyeState.emote==="loading"), motion=reduceMotion?0:1;
@@ -1068,10 +1091,10 @@
   var beams=[-60.96,60.95].map(function(x){
     var cone=new THREE.Mesh(new THREE.CylinderGeometry(SCR_R,SCR_R+Math.tan(BEAM_HALF)*BEAM_L,BEAM_L,48,1,true),beamMat);
     cone.position.set(x,SCR_Y-0.3-BEAM_L/2,-0.32);          // narrow end = screen face, opening forward (-Y)
-    cone.layers.set(2); cone.renderOrder=5; cone.visible=false; head.add(cone);
+    cone.layers.set(2); cone.renderOrder=5; cone.visible=false; eyeRig.add(cone);
     var sp=new THREE.SpotLight(0xfff1c8,0,5000,BEAM_HALF*1.3,0.5,1);
     sp.position.set(x,SCR_Y-0.5,-0.32); sp.target.position.set(x,-1000,-0.32);
-    head.add(sp); head.add(sp.target);
+    eyeRig.add(sp); eyeRig.add(sp.target);
     return {cone:cone, light:sp};
   });
   // forehead lamp on the GPIO flashlight attachment: 1 W-class LED behind a 30 deg optic, ~60 lm vs ~5 lm from both screens
@@ -1098,6 +1121,7 @@
   }
 
   // left eye sits at -X: its inboard side is +X, which is canvas right when seen from the front
+  var EYE_HUB=0.34;
   var eyeL=new EyeScreen(-60.96,+1), eyeR=new EyeScreen(60.95,-1);
   var pulse=0, nextBlink=performance.now()+2500, blinkStart=-1, gaze={x:0,y:0,tx:0,ty:0,next:0}, lastEye=0;
   function eyesTick(now){
@@ -1245,7 +1269,7 @@
     } else if(onTable){
       var g=tableGap(d);
       ro.textContent="Skull tipped back "+(d%1?d.toFixed(1):d)+"° about the jaw pivot. "+
-        (g.gap>0?"Its lowest point ("+g.name+") is "+g.gap.toFixed(1)+" mm above the table.":g.name+" hits the table ("+(-g.gap).toFixed(1)+" mm into it).")+
+        (!g.name?"Parts still loading.":g.gap>0?"Its lowest point ("+g.name+") is "+g.gap.toFixed(1)+" mm above the table.":g.name+" hits the table ("+(-g.gap).toFixed(1)+" mm into it).")+
         (d<=30?" Inside the speaking range.":(d<53?" Skull alone clears the jaw to 53°.":""));
       if(g.gap<=0){ stateEl.className="chip bad"; stateEl.textContent="Table"; }
     } else if(d===0){
@@ -1268,7 +1292,7 @@
   document.getElementById("limit").addEventListener("click",function(){ stop(); var L=onTable?50:33; ang.value=L; setAngle(L); });
 
   // ---------- mounting: on the neck, or the head standing on its jaw on a table ----------
-  var onTable=false, NECK_PARTS=["neck","collar","neckbase","bearings","slipring"];
+  var onTable=true, NECK_PARTS=["neck","collar","neckbase","bearings","slipring"];
   var TABLE_Z=-106.6;                          // flat underside of the jaw (jaw), at rest
   var table=new THREE.Mesh(new THREE.BoxGeometry(900,700,18),new THREE.MeshLambertMaterial({color:0x8a6d4e}));
   table.position.set(0,-120,TABLE_Z-9-0.05); table.layers.enable(1); table.visible=false; scene.add(table);
@@ -1277,7 +1301,9 @@
   function tableGap(d){
     var key=(Math.round(d*2)/2).toFixed(1);
     if(gapCache[key]) return gapCache[key];
-    return (gapCache[key]=tableGapCalc(+key));
+    var g=tableGapCalc(+key);
+    if(g.name) gapCache[key]=g;                // nothing measured yet (parts still loading): don't keep it
+    return g;
   }
   function tableGapCalc(d){
     var t=-d*Math.PI/180, sn=Math.sin(t), cs=Math.cos(t), best={gap:1e9,name:""};
@@ -1341,7 +1367,7 @@
       tr.innerHTML="<td>"+(NAME[p[0]]||p[0])+"</td><td>"+(p[2]==="jaw"?"jaw":(p[2]?"skull":""))+"</td><td class=\"num\">"+Math.round(p[1])+"</td><td class=\"num\">"+(p[1]/28.35).toFixed(1)+"</td>";
       tb.appendChild(tr);
     });
-    document.getElementById("massIntro").innerHTML="An estimate, not a weighing: about <strong>"+Math.round(m.total_g)+"&nbsp;g ("+lb(m.total_g)+")</strong> for the head as the sim shows it (flashlight on, no handle, no neck). "+
+    document.getElementById("massIntro").innerHTML="An estimate, not a weighing: about <strong>"+Math.round(m.total_g)+"&nbsp;g ("+lb(m.total_g)+")</strong> for the head as the sim shows it (GPIO cover on; no flashlight, handle or neck). "+
       "Printed parts come from each model's volume and surface area at the BOM's settings, bought parts from typical catalogue weights, and cables from their routed lengths. Expect &plusmn;15&nbsp;%. Weigh the finished head to confirm.";
     var sn=m.speech_check.neck, st=m.speech_check.table;
     document.getElementById("massspecs").innerHTML=
@@ -1905,7 +1931,7 @@
 
   var list=document.getElementById("parts");
   PARTS.forEach(function(p){
-    var row=document.createElement("label"); row.className="part";
+    var row=document.createElement("label"); row.className="part"+(p.only?" v-"+p.only:"");
     row.innerHTML='<input type="checkbox" id="chk-'+p.id+'"'+(p.off?'':' checked')+'><span class="sw" style="background:var('+p.col+')"></span><span>'+p.name+'</span><small>'+p.note+'</small>';
     row.querySelector("input").addEventListener("change",function(e){
       if(meshes[p.id]) meshes[p.id].visible=e.target.checked && !(onTable && NECK_PARTS.indexOf(p.id)>=0);
@@ -1923,7 +1949,7 @@
   // part that fits first sits nearest its seat, so the exploded view reads in fitting order.
   var EXPLODE={
     skull:[0,0,0,0],
-    carrier:[0,25,0,0], display:[0,50,0,0], retainer:[0,75,0,0], dboard:[0,100,0,0],               // in from inside the skull
+    carrier:[0,25,0,0], display:[0,50,0,0], cradle:[0,80,0,0], dboard:[0,110,0,0],               // in from inside the skull
     bezel:[0,-50,0,0], camera:[0,-85,0,0], pupil:[0,-115,0,0],                 // on from the front
     boards:[0,0,-90,0], deck:[0,0,-110,0], battery:[0,0,-140,0], tray:[0,0,-170,0],
     servo:[0,0,-70,30], bracket:[0,0,-70,70],
@@ -1932,6 +1958,22 @@
     hub:[0,-50,-40,0], jaw:[0,-110,-140,0],
     neck:[0,160,-20,0], bearings:[0,160,-100,0], collar:[0,160,-140,0], slipring:[0,160,-170,0], neckbase:[0,160,-220,0]
   };
+  var EYE_STEP={lcd:{t:"Eye screens", parts:["carrier","display","cradle","dboard"], view:[-260,300,230],
+     seq:[{ids:["carrier"]},{ids:["dboard"],to:"cradle"},{ids:["display"]},{ids:["cradle","dboard"]}],
+     txt:["From inside the skull, push a display carrier into each eye barrel, slots at the top and bottom. It's a slip fit (about 0.1&nbsp;mm clear), so glue it with CA. The ridge in the barrel takes the forward load.",
+          "On the bench, press the round driver board into the back of its cradle (they're handed: one dimple under the tie plate is the left eye's, Gene's right; two is the right), parts facing back, FPC connector at the top by the open window and the mini-HDMI and micro-USB at the bottom. The two side fingers click over the board's back face. Plug both flat leads in: use the <b>UP-angled</b> mini-HDMI end so both ribbons run back into the head, never forward at the LCD. The plug ends' little boards rest just above the tie plate, which stops them dropping out; zip-tie both ribbons to it through the two pairs of slots.",
+          "Plug the LCD's flex into the board's connector and close the latch, then drop the LCD into the carrier from behind, screen forward, flex at the top.",
+          "Lift the cradle and board up through the open bottom of the head to just behind the eye, about 10&nbsp;mm toward the nose with the front turned about 11&deg; toward the nose. Slide it forward into the barrel, ease it out onto the eye's centre line, straighten it about 8&nbsp;mm short, then push straight home (the front ring's lead-in finds the carrier seat over the last 7.5&nbsp;mm). The LCD's flex folds down through the window at the top of the cradle. Stop when the shoulder sits on the carrier's back face: that leaves 0.2&nbsp;mm behind the glass, so it doesn't press the panel. Glue the cradle's front ring to the carrier's two side walls with CA. Fit both eyes before the Pi shelf.",
+          {tip:"The board is no longer hung on the flex: LCD, cradle and board are one rigid unit glued into the carrier, and the zip ties take any pull on the flat leads. Never crease the FPC ribbons: bend them round, not folded. On the left eye (Gene's right) the ribbons lift over the DYNAMIXEL TTL board just behind the plate. Print the cradles in PETG with 4 walls so the snap fingers don't crack."}],
+     hw:["CA glue","4 small zip ties (2.5 mm)","2 mini-HDMI UP-angled FPC ends"]},
+    am:{t:"Eye screens", parts:["carrier","display"], view:[-260,300,230],
+     seq:[{ids:["display"],to:"carrier"},{ids:["carrier","display"]}],
+     txt:["The harness is for the board <b>in its case</b> (the &ldquo;with case&rdquo; version): &Oslash;51.0 &times; 12.1&nbsp;mm, USB-C in the side wall, PWR and BOOT buttons opposite it. Check yours against those first; the numbers are at the top of <span class=\"mono\">eye_amoled.py</span>. The speaker that comes with it isn't used.",
+          "On the bench, turn the cased board so its USB-C lines up with the window at the top of the harness (buttons at the bottom, in their notches), and press it in from the back, glass forward, until the two side fingers click over the case's back edge. The case's front rests on the lip, so only the lit area shows through the &Oslash;44.5 aperture. Both eyes use the same harness.",
+          "Plug a slim 90&deg; USB-C FPC ribbon plug into the case's side through the top window (head no more than 6&nbsp;mm tall above the case: an ordinary 90&deg; USB-C lead is too tall for the barrel). Lay the ribbon back over the tongue on top of the harness and zip-tie it through a pair of slots, so a pull stops at the harness and not at the board's socket.",
+          "From inside the skull, push each harness straight into its eye barrel until its front face sits on the ridge. That's about 34.5&nbsp;mm of straight run, no turning. The outside is the old carrier's 60.5&nbsp;mm, a slip fit, so glue it with CA.",
+          {tip:"No LCD flex, no driver board, no HDMI. The eye is drawn on the board's own ESP32-S3, so the Pi only sends the expression, lids, gaze and tilt over USB. With the USB-C at the top, the screen is turned a quarter turn: the firmware draws the eye 90&deg; counter-clockwise. Print the harnesses in black PETG, 4 walls, lip down, no supports."}],
+     hw:["CA glue","2 small zip ties (2.5 mm)","2 &times; 90&deg; USB-C FPC ribbon extension (male to female)","2 &times; USB-C to USB-A lead"]}};
   // seq: what moves, in order; "to" parks a part on another part's exploded spot (bench sub-assembly)
   // before the whole group goes home. view: direction the camera looks from.
   var STEPS=[
@@ -1940,14 +1982,7 @@
           "The eye barrels, thrust pads, camera slots, crown ledge and neck screw pilots are all part of it. Everything else screws or glues into this one part.",
           "Almost everything goes in through the open bottom, so work with the head upside down or on its back."],
      hw:[]},
-    {t:"Eye screens", parts:["carrier","display","retainer","dboard"], view:[-260,300,230],
-     seq:[{ids:["carrier"]},{ids:["display"]},{ids:["retainer"]},{ids:["dboard"]}],
-     txt:["From inside the skull, push a display carrier into each eye barrel, slots at the top and bottom. It's a slip fit (about 0.1&nbsp;mm clear), so glue it with CA. The ridge in the barrel takes the forward load.",
-          "Drop a 2.1&Prime; round LCD into each carrier, screen facing forward, flex down through the bottom slot.",
-          "Glue a retainer ring in behind each display. Nothing else holds it in.",
-          "Run the LCD flex straight back along the bottom of the barrel and plug it into the round driver board, about 19&nbsp;mm behind the LCD. The board's mini-HDMI and micro-USB then stand at the top, in the window and pocket skull v7 has above each eye.",
-          {tip:"TekGroAml LCD: 56.18&nbsp;mm across, 2.3&nbsp;mm thick, against the carrier's 56.00 pocket. Test-fit before gluing. Mount the boards no further forward than shown, or the outboard plug touches the barrel wall."}],
-     hw:["CA glue"]},
+    {t:"Eye screens", eyes:true},
     {t:"Eye cameras and pupils", parts:["camera","bezel","pupil"], view:[-140,-400,120],
      seq:[{ids:["camera"],to:"bezel"},{ids:["camera","bezel"]},{ids:["pupil"]}],
      txt:["Fit each Arducam into its black v3 bezel, crystal end towards the spoke (the pocket is 12.4&nbsp;mm long for it).",
@@ -1963,12 +1998,14 @@
           "Lift the whole unit straight up through the open bottom of the skull into the dome. It has to go in now: once the servos are in, the gap between them is only 34&nbsp;mm.",
           {tip:"Hold it up in the dome. The brackets in the next step carry it."}],
      hw:["4 &times; M3&times;10 self-tapping","2 &times; hook-and-loop strap, 20&ndash;22&nbsp;mm","zip ties"]},
-    {t:"Jaw servos and brackets", parts:["servo","bracket"], view:[-330,-260,-170],
-     seq:[{ids:["servo"],to:"bracket"},{ids:["servo","bracket"]}],
-     txt:["Bolt each XL330 onto its v2 bracket, 4 &times; M2&times;8, horn facing outboard. The two run in tandem, with one reversed.",
-          "Screw each bracket to the skull's inner side wall, 2 &times; M3&times;16 self-tappers.",
+    {t:"Jaw servos and brackets", parts:["servo","hub","bracket"], view:[-330,-260,-170],
+     seq:[{ids:["hub"],to:"servo"},{ids:["servo","hub"],to:"bracket"},{ids:["servo","hub","bracket"]}],
+     txt:["On the bench, bolt a drive coupler onto each XL330's horn first, 4 &times; M2&times;12. Turn it so its D-bore's flat is at the top with the horn at its centre mark. It's much easier now than inside the head.",
+          {tip:"Check your horn first: the ROBOTIS model shows 1.6&nbsp;mm horn holes, and the couplers are drilled 2.2&nbsp;mm for M2."},
+          "Bolt each servo, coupler on, onto its v2 bracket, 4 &times; M2&times;8, horn facing outboard. The two run in tandem, with one reversed.",
+          "Bring each servo-and-bracket in from the middle of the head and slide it straight out onto the skull's inner side wall, so the coupler lines up on the pivot socket. Screw the bracket on, 2 &times; M3&times;16 self-tappers. (Checked: the servo, bracket and coupler clear the skull on that slide.)",
           "Lower the battery tray onto the pads on top of the brackets. Drive 4 &times; M3&times;12 self-tappers up through the pads into the tray."],
-     hw:["8 &times; M2&times;8","4 &times; M3&times;16 self-tapping","4 &times; M3&times;12 pan head, self-tapping"]},
+     hw:["8 &times; M2&times;12 (coupler to horn)","8 &times; M2&times;8","4 &times; M3&times;16 self-tapping","4 &times; M3&times;12 pan head, self-tapping"]},
     {t:"Pi shelf", parts:["speaker","amps","ttl","pi5","splitter","ribbon","shelf"], view:[-300,-330,-200],
      seq:[{ids:["speaker"],to:"shelf"},{ids:["amps","ttl"],to:"shelf"},{ids:["pi5"],to:"shelf"},{ids:["splitter"],to:"shelf"},{ids:["ribbon"],to:"shelf"},
           {ids:["speaker","amps","ttl","pi5","splitter","ribbon","shelf"]}],
@@ -1988,24 +2025,25 @@
      hw:[]},
     {t:"Crown insert", parts:["gpio","insert"], view:[-240,-260,330],
      seq:[{ids:["gpio"],to:"insert"},{ids:["gpio","insert"]}],
-     txt:["Push the ribbon's male plug up into the pocket under the crown insert. Its pins end up in the well, 1&nbsp;mm below the surface.",
+     txt:["Push the ribbon's male plug up into the pocket under the crown insert until both end hooks click. Either way round works; the ribbon leaves the side. To get it out, push the two fingers outward from below with a small screwdriver.",
           "Drop the insert into the top slot, onto the ledge, and screw it down into the bosses under the ledge, 4 &times; M3&times;12 countersunk.",
           {tip:"Fitting the bridge handle? It goes on over the insert with longer screws instead (next step), so leave these out."}],
      hw:["4 &times; M3&times;12 countersunk, self-tapping"]},
     {t:"On the crown (optional)", parts:["gcover","flashlight","handle"], options:true, view:[-260,-330,260], frame:["insert","gcover","flashlight","handle"],
      seq:[{ids:["gcover","flashlight","handle"]}],
      txt:["Fit one of these, or nothing. Pick one below to see it.",
-          "<b>GPIO cover:</b> press it into the well, notch to the rear. Four crush ribs hold it. Lift it out at the notch.",
+          "<b>GPIO cover:</b> press it into the opening, notch to the rear. Four crush ribs hold it. Lift it out at the notch.",
           "<b>GPIO flashlight:</b> find 5&nbsp;V and ground on the crown pins with a meter first (it depends on how the ribbon folded). Solder the 3 wires to the female header's tails, push the header onto the pins, put a bead of glue on top, lay the wires in the strap's channel, and lower the saddle on. Front pair: 2 &times; M3&times;20 socket heads. Let the glue cure in place.",
           "<b>Bridge handle:</b> bolts on over the insert with 4 &times; M3&times;16 socket heads instead of the countersunk screws. It shares the front screws with the flashlight, so it's one or the other."],
      hw:["cover: none","flashlight: 2 &times; M3&times;20 socket head","handle: 4 &times; M3&times;16 socket head"]},
-    {t:"Jaw", parts:["jaw","hub"], view:[-340,-380,40],
-     seq:[{ids:["jaw"]},{ids:["hub"]}],
-     txt:["Bring the jaw up from below and slide its two D-shaft pins in through the sockets in the skull's sides.",
-          "From inside, slide a hub onto each D-shaft, flat to flat, and lock it with an M3 grub screw.",
-          "Bolt each hub to its servo horn, 4 &times; M2&times;12.",
-          {tip:"Check your horn before this: the ROBOTIS model shows 1.6&nbsp;mm horn holes, and the hubs are drilled 2.2&nbsp;mm for M2."}],
-     hw:["8 &times; M2&times;12","2 &times; M3&times;5 grub screw"]},
+    {t:"Jaw", parts:["jaw"], view:[-340,-380,40],
+     seq:[{ids:["jaw"]}],
+     txt:["<b>Home the servos first.</b> With the servo cables in, power up and send both XL330s to home (the jaw-closed position), torque on. Look in at each coupler: its D-bore's flat should be at the top. Leave them holding there.",
+          "Slide the bare jaw up from below, closed (at its rest position), so the arm bores line up with the skull sockets. The arms don't flex.",
+          "Push each pivot pin in from outside, D-shaft first, through the arm and the socket into the coupler, flat to flat, until the hex head seats in the arm's pocket. With the servos homed and the jaw closed, the flats line up, so the pin slides in without forcing.",
+          "Lock each pin into its coupler with an M3 grub screw from inside. Then lock it to the jaw with an M3&times;5 grub screw in the back edge of the arm.",
+          {tip:"If a pin won't go in, the coupler isn't square at home. Don't twist the jaw or the servo by hand. Set that servo's Homing Offset so the flat sits at the top, or take the servo out and re-turn the coupler on its horn (90&deg; steps). Then check the jaw still sits closed at home on both sides."}],
+     hw:["2 &times; jaw pivot pin","4 &times; M3&times;5 grub screw"]},
     {t:"Neck", parts:["neck"], view:[-330,330,60],
      seq:[{ids:["neck"]}],
      txt:["Bolt the neck's yoke up under the skull's rear rim, 5 &times; M3&times;16 socket heads into the pilots.",
@@ -2026,6 +2064,7 @@
           {tip:"Not designed yet: the charge port and power switch holes, their wiring, a motor for the neck, and the body the base bolts to."}],
      hw:[]}
   ];
+  var eyeStep=STEPS.filter(function(s){ return s.eyes; })[0]; Object.assign(eyeStep,EYE_STEP.lcd);
   var stepOf={}; STEPS.forEach(function(s,i){ s.parts.forEach(function(id){ stepOf[id]=i; }); });
   var bmode=null, explodeK=0, exAnim=null, cur=0, stepT0=0, stepAnim=false, STEP_MS=900, STEP_WAIT=350, camTween=null, saved=null;
   var card=document.getElementById("stepcard"), exSlider=document.getElementById("explode"), exV=document.getElementById("explodeV");
@@ -2053,7 +2092,7 @@
     var m=meshes[id]; if(!m) return;
     var l=f(m.userData.right?-1:0); m.position.set(l[0],l[1],l[2]);
     if(m.userData.right){ var r=f(1); m.userData.right.position.set(r[0]-l[0],r[1]-l[1],r[2]-l[2]); }
-    if(id==="display"){ var a=f(-1), b=f(1); eyeL.mesh.position.set(-60.96+a[0],-94.18+a[1],-0.32+a[2]); eyeR.mesh.position.set(60.95+b[0],-94.18+b[1],-0.32+b[2]); }
+    if(id==="display"){ var a=f(-1), b=f(1); eyeL.mesh.position.set(-60.96+a[0],SCR_Y+a[1],-0.32+a[2]); eyeR.mesh.position.set(60.95+b[0],SCR_Y+b[1],-0.32+b[2]); }
   }
   function chkOn(id){ var c=document.getElementById("chk-"+id); return !c || c.checked; }
   function ghost(m,on){
@@ -2141,9 +2180,9 @@
   function enterBuild(mode){
     if(!bmode){
       finishTalk(false); stop(); stopSpin(); stopScare(false);
-      if(onTable) setMount(false);
+      var wasTable=onTable; if(onTable) setMount(false);
       ang.value=0; setAngle(0); setTurn(0);
-      saved={pov:povOn, cables:cableGroup.visible, cones:fovCones.visible};
+      saved={pov:povOn, cables:cableGroup.visible, cones:fovCones.visible, table:wasTable};
       povOn=false; layoutPov(); fovCones.visible=false;
       if(handleContact) handleContact.visible=false;
     }
@@ -2158,7 +2197,8 @@
     card.hidden=true; bStart.setAttribute("aria-pressed","false"); exBtn.setAttribute("aria-pressed","false");
     exSlider.value=0; exV.innerHTML="0&nbsp;%";
     if(saved){ cableGroup.visible=saved.cables; fovCones.visible=saved.cones; povOn=saved.pov; layoutPov(); }
-    applyBuild(); saved=null;
+    var backToTable=saved&&saved.table; applyBuild(); saved=null;
+    if(backToTable) setMount(true);
     if(handleContact) handleContact.visible=showContacts;
     draw();
   }
@@ -2246,8 +2286,8 @@
   });
 
   // the same steps as a list in the report
-  (function(){
-    var ol=document.getElementById("stepList");
+  function renderStepList(){
+    var ol=document.getElementById("stepList"); ol.innerHTML="";
     STEPS.forEach(function(s,i){
       var li=document.createElement("li");
       li.innerHTML='<span class="n">'+(i+1)+'</span><div><h3>'+s.t+' <button type="button">Show</button></h3><ol class="steptxt">'+txtHTML(s.txt)+'</ol>'+
@@ -2257,7 +2297,8 @@
       });
       ol.appendChild(li);
     });
-  })();
+  }
+  renderStepList();
 
   // ---------- pair table ----------
   var rows=[], filter="attn";
@@ -2286,12 +2327,14 @@
 
   // ---------- load ----------
   function getJSON(f){ return fetch(f).then(function(r){ if(!r.ok) throw new Error(f+" "+r.status); return r.json(); }); }
-  getJSON("static.json").then(function(s){
+  function loadStatic(s){
+    document.getElementById("nPairs").textContent=s.length;
     rows=s.map(function(r){ r.cls=classify(r); return r; });
     var rank={bad:0,warn:1,info:2,ok:3};
     rows.sort(function(x,y){ return (rank[x.cls[0]]-rank[y.cls[0]]) || (y.overlap-x.overlap) || (x.gap-y.gap); });
     renderTable();
-  }).catch(function(e){ console.error(e); });
+  }
+  getJSON("static.json").then(loadStatic).catch(function(e){ console.error(e); });
 
   getJSON("sweep.json").then(function(s){
     curve=s.curve;
@@ -2310,13 +2353,64 @@
     getJSON(p.id+".json").then(function(j){
       build(p,j.b64); left--;
       if(bmode) applyBuild();
-      if(left===0){ var l=document.getElementById("load"); if(l) l.remove(); }
+      if(left===0){ var l=document.getElementById("load"); if(l) l.remove(); gapCache={}; setAngle(+ang.value); }
       resize(); draw();
     }).catch(function(err){
       left--; var l=document.getElementById("load"); if(l) l.textContent="Could not load "+p.id+".json"; console.error(err);
     });
   });
 
+  // ---------- setup: battery (2S2P pack / power bank) and eye screens (2.1" LCD / 1.75" AMOLED), swapped in place ----------
+  // Parts that differ load from <id>_pb.json / <id>_am.json; each setup has its own static, cables and mass file
+  // (check.py, route.py and mass.py run with GENE_POWER / GENE_EYES set; export.py copies them in).
+  var SETUP={power:"pack",eyes:"lcd"}, VARIANT={tray:"power",deck:"power",battery:"power",boards:"power",carrier:"eyes",display:"eyes",skull:"eyes",bezel:"eyes",camera:"eyes",pupil:"eyes"};
+  function suf(){ return (SETUP.power==="pb"?"_pb":"")+(SETUP.eyes==="am"?"_am":""); }
+  function meshFile(id){ var v=VARIANT[id]; return id+(v==="power"&&SETUP.power==="pb"?"_pb":v==="eyes"&&SETUP.eyes==="am"?"_am":""); }
+  function swapGeo(p){
+    return getJSON(meshFile(p.id)+".json").then(function(j){
+      var m=meshes[p.id]; if(!m) return;
+      if(m.userData.right){ var h=splitX(geo(j.b64)); m.geometry.dispose(); m.geometry=h[0]; m.userData.right.geometry.dispose(); m.userData.right.geometry=h[1]; }
+      else { m.geometry.dispose(); m.geometry=geo(j.b64); }
+      gapCache={}; if(onTable) setAngle(+ang.value); else draw();
+    });
+  }
+  var setupBtns={sPack:["power","pack"],sBank:["power","pb"],sLcd:["eyes","lcd"],sAmoled:["eyes","am"]};
+  function applySetup(changed){
+    var R=document.documentElement; R.classList.toggle("pb",SETUP.power==="pb"); R.classList.toggle("am",SETUP.eyes==="am");
+    Object.keys(setupBtns).forEach(function(id){ var b=setupBtns[id]; document.getElementById(id).setAttribute("aria-pressed",String(SETUP[b[0]]===b[1])); });
+    try{ localStorage.setItem("gene-setup",JSON.stringify(SETUP)); }catch(e){}
+    if(bmode) leaveBuild();
+    PARTS.forEach(function(p){ if(VARIANT[p.id] && (!changed || VARIANT[p.id]===changed)) swapGeo(p).catch(function(e){ console.error(e); }); });
+    var am=SETUP.eyes==="am";
+    ["cradle","dboard"].forEach(function(id){ var c=document.getElementById("chk-"+id); if(c && c.checked===am){ c.checked=!am; c.dispatchEvent(new Event("change")); } });
+    eyeRig.position.y=am?-15:0;                                  // AMOLED skull: eyes 15 mm forward
+    var k=am?21.88/26.67:1;                                      // lit area 43.76 mm on the AMOLED, 53.34 on the LCD
+    [eyeL,eyeR].forEach(function(e){ e.mesh.scale.set(k,k,1); });
+    beams.forEach(function(b){ b.cone.scale.set(k,1,k); });
+    EYE_HUB=am?0.414:0.34;
+    document.getElementById("nParts").textContent=am?37:41;     // the AMOLED eyes have no cradles or driver boards
+    Object.keys(eyeStep).forEach(function(key){ if(key!=="eyes") delete eyeStep[key]; }); Object.assign(eyeStep,EYE_STEP[SETUP.eyes]);
+    renderStepList();
+    getJSON("cables"+suf()+".json").then(loadCables).catch(function(e){ console.error(e); });
+    getJSON("static"+suf()+".json").then(loadStatic).catch(function(e){ console.error(e); });
+    getJSON("mass"+suf()+".json").then(function(m){ MASS=m; massReport(m); updTorque(+ang.value); }).catch(function(e){ console.error(e); });
+    draw();
+  }
+  Object.keys(setupBtns).forEach(function(id){
+    document.getElementById(id).addEventListener("click",function(){
+      var b=setupBtns[id]; if(SETUP[b[0]]===b[1]) return;
+      SETUP[b[0]]=b[1]; applySetup(b[0]);
+    });
+  });
+  (function(){                                                    // reopen on the last setup viewed, once the default parts are in
+    var saved=null; try{ saved=JSON.parse(localStorage.getItem("gene-setup")||"null"); }catch(e){}
+    if(!saved) saved={power:"pack",eyes:"am"};                    // first visit: the AMOLED eyes (the current skull)
+    if(saved.power!=="pb" && saved.eyes!=="am") return;
+    SETUP.power=saved.power==="pb"?"pb":"pack"; SETUP.eyes=saved.eyes==="am"?"am":"lcd";
+    var t=setInterval(function(){ if(left>0) return; clearInterval(t); applySetup(); },100);
+  })();
+
+  setMount(true);                                                 // default: Gene on a desk, no neck
   window.addEventListener("resize",function(){ resize(); draw(); });
   if(window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){
     PARTS.forEach(function(p){ if(meshes[p.id]) meshes[p.id].material.color.set(cssVar(p.col)||"#888"); });

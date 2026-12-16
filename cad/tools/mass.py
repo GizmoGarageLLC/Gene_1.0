@@ -9,9 +9,10 @@
 # the two XL330s must hold together.
 #   neck mode : skull held, the servos hold the jaw (+ hubs) up against gravity
 #   table mode: jaw held flat on the table, the servos hold the whole rest of the head up
-# Writes web/mass.json for the sim.
+# Writes mass<suffix>.json for the setup picked by GENE_POWER / GENE_EYES (mass.json, mass_pb.json, mass_am.json,
+# mass_pb_am.json), weighing that setup's parts and its cables<suffix>.json routes. export.py copies them into web/.
 import json, os, numpy as np
-from parts import load_all, MOVING
+from parts import load_all, MOVING, POWER, EYES, SUF
 
 G = 9.81
 STALL = 2 * 0.52          # N.m, two XL330-M288-T in tandem at 5 V (ROBOTIS e-manual)
@@ -27,7 +28,7 @@ PRINT = {"shell": DEFAULT, "brow": DEFAULT, "barrel_L": DEFAULT, "barrel_R": DEF
          "bracket_L": (1.7, 0.22, PETG), "bracket_R": (1.7, 0.22, PETG),
          "tray": (0.9, 0.15, PETG), "deck": (0.9, 0.15, PETG), "flashlight": (0.9, 0.15, PETG),
          "shelf": DEFAULT, "insert": DEFAULT, "gpio_cover": DEFAULT,
-         "carrier_L": DEFAULT, "carrier_R": DEFAULT, "retainer_L": DEFAULT, "retainer_R": DEFAULT,
+         "carrier_L": DEFAULT, "carrier_R": DEFAULT, "cradle_L": (1.7, 0.22, PETG), "cradle_R": (1.7, 0.22, PETG),
          "bezel_L": DEFAULT, "bezel_R": DEFAULT, "pupil_L": DEFAULT, "pupil_R": DEFAULT,
          "neck": DEFAULT, "neck_collar": DEFAULT, "neck_base": DEFAULT}
 
@@ -35,7 +36,8 @@ PRINT = {"shell": DEFAULT, "brow": DEFAULT, "barrel_L": DEFAULT, "barrel_R": DEF
 BOUGHT = {
     "servo_L": 18.0, "servo_R": 18.0,             # XL330-M288-T datasheet
     "pi5": 46.0 + 21.0 + 2.0,                     # board, Active Cooler (~), microSD
-    "display_L": 25.0, "display_R": 25.0,          # ~ 2.1" round LCD with driver board
+    "display_L": 12.0, "display_R": 12.0,          # ~ 2.1" round LCD (glass + backlight)
+    "dboard_L": 13.0, "dboard_R": 13.0,            # ~ its driver board + the two plugs (was counted with the LCD)
     "camera_L": 3.0, "camera_R": 3.0,              # ~ micro camera module
     "speakers": 2 * 8.0,                           # ~ 28 mm speakers
     "battery": 4 * 47.0 + 15.0,                    # 4 x 18650 (30Q 45-48 g) + BMS, nickel, wrap
@@ -45,12 +47,22 @@ BOUGHT = {
     "gpio_header": 10.0,                           # ~ flashlight header + LED star, optic, driver, wire
     "usbc_port": 12.0,                             # ~ panel-mount USB-C extension: female end + flange + 30 cm lead
 }
+if POWER == "powerbank":
+    BOUGHT.update({
+        "battery": 160.0,                          # INIU Pocket Rocket P50 (INIU listing: 160 g)
+        "boards": 2 * 7.0 + 3.0,                   # ~ two 5 V 5 A bucks + 15 V PD trigger board
+        "usbc_port": 5.0,                          # ~ female end + flange only: the lead is a routed run in cables_pb.json
+    })
+if EYES == "amoled":
+    BOUGHT.pop("dboard_L"); BOUGHT.pop("dboard_R")
+    BOUGHT.update({"display_L": 32.0, "display_R": 32.0})   # ~ Waveshare ESP32-S3-Touch-AMOLED-1.75 board + glass + case + FPC plug and ribbon
+    PRINT.update({"carrier_L": (1.7, 0.22, PETG), "carrier_R": (1.7, 0.22, PETG)})   # the AMOLED harness, black PETG 4 walls
 HARDWARE = 25.0            # ~ screws, straps, glue; placed at the skull's centroid
 CABLE_GPM = {"power": 30.0, "video": 35.0, "data": 10.0, "ribbon": 4.0, "audio": 6.0}   # g/m, incl. plugs
 CABLE_PLUGS = {"power": 6.0, "video": 8.0, "data": 2.0, "ribbon": 1.0, "audio": 1.0}      # g per run
 
-# the sim's default build: flashlight fitted, handle and GPIO cover off
-LEFT_OFF = {"handle", "gpio_cover"}
+# the sim's default build: GPIO cover fitted; flashlight (and its header), handle and neck off
+LEFT_OFF = {"handle", "flashlight", "gpio_header"}
 NECK = {"neck", "neck_collar", "neck_base", "bearings", "slip_ring"}
 
 
@@ -80,7 +92,8 @@ def main():
         items.append((n, g, np.asarray(com, float), grp, src, own))
     skull_c = next(i[2] for i in items if i[0] == "shell")
     items.append(("hardware", HARDWARE, skull_c, "head", "bought", 0.0))
-    cab = json.load(open(os.path.join(os.path.dirname(__file__), "web", "cables.json")))
+    here = os.path.dirname(__file__)
+    cab = json.load(open(os.path.join(here, f"cables{SUF}.json")))
     for k in cab["cables"]:
         if not k.get("ok") or not k.get("pts"):
             continue
@@ -151,7 +164,7 @@ def main():
         "neck_Nm": [round(v, 4) for v in nk],         # on the neck: servos hold the jaw
         "parts": sorted([[i[0], round(i[1], 1), i[3], i[4]] for i in items], key=lambda x: -x[1]),
     }
-    json.dump(out, open(os.path.join(os.path.dirname(__file__), "web", "mass.json"), "w"), indent=1)
+    json.dump(out, open(os.path.join(here, f"mass{SUF}.json"), "w"), indent=1)   # export.py copies every setup's file into web/
 
     print(f"total {mt:.0f} g  (head {mh:.0f} g, jaw+hubs+pins {mj:.0f} g)   printed {out['printed_g']:.0f} g, bought+cables {out['bought_g']:.0f} g")
     print("head CoM", np.round(ch, 1), " jaw CoM", np.round(cj, 1))

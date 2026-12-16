@@ -1,6 +1,15 @@
 # Wiring
 
-Four diagrams: the audio chain (Pi 5 → I2S amp → speakers), the power stack (pack → BMS → switch → bucks, with USB-C charging), what hangs off the two bucks, and building the pack. Cable lengths to buy are in [`BOM.md`](BOM.md) section 5.
+Six diagrams: the audio chain (Pi 5 → I2S amp → speakers), the power stack (pack → BMS → switch → bucks, with USB-C charging), what hangs off the two bucks, and building the pack. Then the two option sections, each with its own diagram: the power bank instead of the pack, and the 1.75" AMOLED eyes instead of the LCDs. Cable lengths to buy are in [`BOM.md`](BOM.md) section 5.
+
+Which diagrams to follow for your setup:
+
+| Setup | Audio | Power | After the bucks | Pack build |
+|---|---|---|---|---|
+| pack + LCD | [audio](images/wiring_audio.svg) | [power](images/wiring_power.svg) | [loads](images/wiring_loads.svg) | [pack](images/wiring_pack.svg) |
+| power bank + LCD | [audio](images/wiring_audio.svg) | [power bank](images/wiring_power_powerbank.svg) | [loads](images/wiring_loads.svg) | none |
+| pack + AMOLED | [audio](images/wiring_audio.svg) | [power](images/wiring_power.svg) | [AMOLED loads](images/wiring_loads_amoled.svg) | [pack](images/wiring_pack.svg) |
+| power bank + AMOLED | [audio](images/wiring_audio.svg) | [power bank](images/wiring_power_powerbank.svg) | [AMOLED loads](images/wiring_loads_amoled.svg) | none |
 
 ## Audio: Pi 5, MAX98357A, speakers
 
@@ -51,7 +60,7 @@ The amp takes its 5 V from the Pi header, so the only cable it needs is the one 
 | From | To | Cable |
 |---|---|---|
 | Buck A VOUT / GND | Pi 5 USB-C | USB-C 90° pigtail 250 mm |
-| Pi USB-A × 2 | Right / left eye screen micro-USB (power) | micro-USB to USB-A cable. Needs `usb_max_current_enable=1`; checked on the head and it works |
+| Pi USB-A × 2 | Right / left eye screen micro-USB (power) — LCD eyes; for the AMOLED eyes see the last section | micro-USB to USB-A cable. Needs `usb_max_current_enable=1`; checked on the head and it works |
 | Pi micro-HDMI 0 / 1 | Right / left eye screen mini-HDMI | micro-HDMI to 90° mini-HDMI FPC, 500 mm |
 | Pi CAM/DISP 0 / 1 | Right / left eye camera | 22-to-15-pin Pi cable + 15-pin 1 mm FFC coupler + the Arducam's 300 mm flex |
 | Pi USB-A | U2D2 micro-USB | 100 mm |
@@ -68,5 +77,43 @@ The amp takes its 5 V from the Pi header, so the only cable it needs is the one 
 ![Pack wiring](images/wiring_pack.svg)
 
 Four 18650s sit side by side in the tray. A and B face + forward and C and D face + rearward, so one front nickel strip (S1) does three jobs: it joins A∥B, joins C∥D, and makes the series link (BM). The rear strips are S2 (A−/B−, pack B−) and S3 (C+/D+, pack B+), with a gap between them that must never be bridged. The diagram lists all 13 connections, the plug pinouts, the meter checks and the build order.
+
+## Secondary setup: bought power bank instead of the 2S2P pack
+
+A bought power bank can replace the pack, the BMS and the charger board. The bank fitted for is the **INIU Pocket Rocket P50** (10000 mAh, 45 W, 83.6 x 53.1 x 25.4 mm). It lies across the head in its own tray (`21_battery_tray_POWERBANK_x1.stl`), with its ports at Gene's left (+X) end. One USB-C output goes into a **15 V USB-C PD trigger board**. From the trigger's output onwards the wiring is the same as the pack's: switch, fuse, both D36V50F5 bucks, then everything in the loads diagram.
+
+![Power bank wiring](images/wiring_power_powerbank.svg)
+
+| From | To | Wire |
+|---|---|---|
+| USB-C charge port extension (right-angle male) | The bank's in/out USB-C (the port that charges the bank) | as supplied. Routed 108 mm, so the 30 cm lead has plenty of slack |
+| The bank's other USB-C | PD trigger board set to **15 V** (USB-C male plug, or a short right-angle C-to-C cable into a board with a socket) | routed 72 mm; buy 150 mm |
+| Trigger **V+** | Switch (2-wire) → fuse (5 A) → VIN of both bucks | 18 AWG |
+| Trigger **GND** | GND of both bucks | 18 AWG |
+| Buck A / Buck B outputs | Pi 5 USB-C / servo R, as in the power table above | Pi lead 200 mm, servo lead 150 mm (the bucks sit closer than on the pack deck) |
+
+- **Not needed:** 18650 cells, nickel strip, BMS, charger board, XT30, balance lead, and the two pack straps.
+- Don't use the bank's USB-A port, and don't use both USB-C outputs at once. With two outputs in use the P50 drops to 15 W in total. One USB-C output on its own gives up to 45 W (15 V 3 A), and Gene's 36 W peak is 2.4 A at 15 V.
+- Before connecting anything, plug the trigger into the bank and meter V+ to GND. You should see 15 V. If you see 5 V, the trigger didn't negotiate: check its setting.
+- **Pass-through:** the P50 runs Gene while it charges, but reviews report a short drop in its output when the charger is plugged in or pulled out. That reboots the Pi, so plug and unplug the charger with Gene switched off.
+- **Bench test, needed before this is final:** switch Gene off for a few minutes, then switch on again. If the bank has gone to sleep and gives no output, the switch has to open the USB-C link itself. In that case use an inline USB-C switch cable that breaks VBUS and CC between the bank and the trigger, so turning it on looks like a fresh plug-in.
+- Runtime is about 2 h talking: about 37 Wh in the bank, less its own conversion loss. The pack gives about 3 h.
+- The bank's button and display end up inside the head. To check its charge, read it on the bench, or let the Pi warn you when 5 V sags.
+
+## Eyes option: 1.75" AMOLED boards instead of the LCDs
+
+Each Waveshare ESP32-S3-Touch-AMOLED-1.75 board is a whole eye: panel, touch, ESP32-S3 and one USB-C socket on its back. One lead per eye does power and data, so the two micro-HDMI FPC ribbons, the two micro-USB power ribbons and both driver boards go.
+
+![AMOLED eyes loads wiring](images/wiring_loads_amoled.svg)
+
+| From | To | Cable |
+|---|---|---|
+| Pi USB-A | Left eye board USB-C (on its back, plug pointing down) | USB-A to 90° USB-C, **150 mm** (routed 68 mm) |
+| Pi USB-A | Right eye board USB-C | USB-A to 90° USB-C, **200 mm** (routed 147 mm) |
+
+- The Pi 5 has 4 USB-A ports: two for the eyes, one for the U2D2, one spare. Keep `usb_max_current_enable=1`. The sim's power table estimates 1.6 W peak for the pair (not measured): meter one board at full white before relying on it.
+- Zip-tie each lead to the harness tongue under the board, so a tug stops at the harness and not at the board's socket.
+- Software: the Pi no longer drives the eye pictures. The boards show up as two USB serial ports; the eye drawing runs on each board's ESP32-S3, and the Pi sends it the expression, lids, gaze and tilt. Touches on the glass come back on the same lead. Each board stores which eye it is (`{"side":"left"}` once over serial), so `ttyACM0`/`ttyACM1` order doesn't matter. Firmware: [`firmware/gene_eye/`](../firmware/gene_eye/); Pi side: `software/pi/gene/gene_eyes_amoled.py`.
+- Nothing else changes: the cameras, CAM/DISP ports and their cables are the same for both eye options.
 
 Not covered yet: the slip ring's fixed-side wires below the neck base, and where the power switch goes in the skull.
