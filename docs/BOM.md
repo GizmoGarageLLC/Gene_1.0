@@ -193,7 +193,7 @@ Fit-checked instead of the 2S2P pack. Wiring is in [`WIRING.md`](WIRING.md#secon
 | M3 x 10 self-tapping, pan head | 2 + 4 | Tray up through the **front** bracket pads (the floor there is only 6 mm thick), and the deck down into the tray posts |
 | Foam pad, 1 mm, ~80 x 50 mm | 1 | On top of the bank: the deck clamps the bank down through it |
 
-Still needed from section 4: both D36V50F5 bucks, the charge port extension, the power switch, 18 AWG and 22-24 AWG wire, and heat-shrink. Not needed: the cells, nickel strip, BMS, charger board, XT30 and the two hook-and-loop straps. The fuse can drop to 5 A.
+Still needed from section 4: both D36V50F5 bucks, the charge port extension, 18 AWG and 22-24 AWG wire, and heat-shrink. Not needed: the cells, nickel strip, BMS, charger board, XT30, the two hook-and-loop straps, and the 2-wire power switch (the switched USB-C lead above replaces it). The fuse can drop to 5 A.
 
 ## 5. Cables
 
