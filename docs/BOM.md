@@ -31,7 +31,7 @@ not a part.
 | Neck (yoke + tube, turns with the head) | 1 | `14_neck_x1.stl` | 99.5 cm3 | 6 |
 | Neck base (bearing housing, bolts to the body) | 1 | `15_neck_base_x1.stl` | 96.7 cm3 | 6 |
 | Neck clamp collar | 1 | `16_neck_collar_x1.stl` | 1.9 cm3 | 6 |
-| Tilt joint, optional (neck plate + skull plate + knob): quick-release nod joint between the unchanged skull and neck | 1 each | `32_neck_tilt_NECK_PLATE_x1.stl`, `33_neck_tilt_SKULL_PLATE_x1.stl`, `34_neck_tilt_KNOB_x1.stl` | 8.2 + 6.3 + 1.5 cm3 | - |
+| Tilt joint, optional (neck plate + skull plate + knob): quick-release nod joint between the unchanged skull and neck | 1 each | `32_neck_tilt_NECK_PLATE_x1.stl`, `33_neck_tilt_SKULL_PLATE_x1.stl`, `34_neck_tilt_KNOB_x1.stl` | 8.2 + 6.3 + 1.5 cm3 | 15 |
 | Servo bracket, left (v2, with battery pads) | 1 | `06_servo_bracket_L_x1.stl` | 7.0 cm3 | 4 |
 | Servo bracket, right (v2, with battery pads) | 1 | `07_servo_bracket_R_x1.stl` | 7.0 cm3 | 4 |
 | Jaw drive hub (same part both sides) | 2 | `08_jaw_drive_hub_x2.stl` | 2.5 cm3 each | 4 |
