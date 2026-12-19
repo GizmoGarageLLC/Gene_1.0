@@ -187,6 +187,7 @@ Fit-checked instead of the 2S2P pack. Wiring is in [`WIRING.md`](WIRING.md#secon
 |---|---|---|
 | INIU Pocket Rocket P50 power bank, 10000 mAh, 45 W (83.6 x 53.1 x 25.4 mm) | 1 | The tray bay is 84.6 x 54.1. Measure your unit: other banks fit if they are no bigger than that and have a USB-C port that gives **15 V 3 A** on its own |
 | USB-C PD trigger board, fixed or set to 15 V, max 32 x 14 x 5 mm | 1 | In the deck's trigger bay |
+| USB-C extension cable with inline power switch, 1 ft (300 mm), 240 W PD, 540° rotating connector, male to female (Amazon, https://a.co/d/00ImTOvs) | 1 | Between the bank's output USB-C and the PD trigger, instead of the 150 mm bank-to-trigger lead. Switching it off cuts the bank's output to the trigger, so the Pi and the servos are physically off while the bank charges (the bank's output blips when the charger goes in or out, which would reboot the Pi). Switching it back on is a fresh plug-in, so the trigger renegotiates 15 V even if the bank fell asleep. **Check:** the listing doesn't say whether the switch breaks CC as well as VBUS; if Gene stays dead after switching on, unplug and replug the cable at the trigger and see if that wakes it. Not fit-checked: the route is only 72 mm, so coil the spare length, and the switch body has to sit somewhere you can reach it |
 | Printed: power bank tray `21_battery_tray_POWERBANK_x1.stl` and deck `22_battery_deck_POWERBANK_x1.stl` | 1 each | Instead of parts 04 and 05. PETG. Both print as installed with no supports: the tray floor down (102.8 x 80.6 x 32 mm), the deck plate down |
 | M3 x 12 self-tapping, pan head | 2 | Tray up through the **rear** bracket pads |
 | M3 x 10 self-tapping, pan head | 2 + 4 | Tray up through the **front** bracket pads (the floor there is only 6 mm thick), and the deck down into the tray posts |
@@ -219,7 +220,7 @@ Every run was routed through the free space in the head and checked as a solid t
 | Speaker R -> amp | all | 2.5 | 25 | **75** | 2.45 |
 | Amp (I2S) -> GPIO splitter | LCD eyes | 3 | 25 | **75** | 4.94 |
 | Charge port -> bank USB-C (extension) | power bank | 4 | 108 | **200** | 0.43 |
-| Bank USB-C -> PD trigger | power bank | 4 | 72 | **150** | 0.55 |
+| Bank USB-C -> PD trigger | power bank | 4 | 72 | **300** (the switched extension in 4b) | 0.55 |
 | Slip-ring bundle to deck | power bank | 6 | 108 | **200** | 1.96 |
 | Pi buck -> Pi 5 USB-C | power bank | 4 | 135 | **200** | 0.44 |
 | Servo buck -> servo R | power bank | 3 | 103 | **150** | 0.45 |
