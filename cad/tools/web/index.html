@@ -13,7 +13,7 @@
     --eyes:#8ea0b8; --carrier:#6f7c92; --retainer:#9a86b8; --display:#1f9aa8;
     --bezel:#1b1e23; --camera:#0c0e11; --shelf:#4f8f78; --pi5:#2f6b45; --speaker:#3b4250;
     --handle:#c4762c; --contact:#e0362b; --dboard:#2f7fc4;
-    --pupil:#08090b; --neck:#a88bd0; --neckbase:#6c7a8f; --bearing:#c9ced6; --slipring:#c8a24a; --insert:#b98a4e; --flash:#e0b43c; --gcover:#8a6a3c; --gpio:#2a2f36; --ribbon:#8f9aac;
+    --pupil:#08090b; --neck:#a88bd0; --neckbase:#6c7a8f; --bearing:#c9ced6; --slipring:#c8a24a; --insert:#b98a4e; --flash:#e0b43c; --gcover:#8a6a3c; --gpio:#2a2f36; --ribbon:#8f9aac; --tilt:#e08a2c; --tilthw:#4a5260;
     --tray:#8a6fb0; --battery:#2f5f9e; --deck:#9c7fc4; --boards:#1d6b52;
     color-scheme:light;
   }
@@ -30,7 +30,7 @@
       --eyes:#7d8ea6; --carrier:#5f6b80; --retainer:#8d7bb0; --display:#2bb6c6;
       --bezel:#23272e; --camera:#0c0e11; --shelf:#4f9d80; --pi5:#3d8a58; --speaker:#4a5264;
       --handle:#e0994f; --contact:#ff4a3d; --dboard:#4f9de0;
-      --pupil:#0a0b0e; --neck:#b39ad8; --neckbase:#7d8ba0; --bearing:#d3d8e0; --slipring:#d4ae55; --insert:#c89a5c; --flash:#ecc45a; --gcover:#a07c4a; --gpio:#3a414b; --ribbon:#9aa6b8;
+      --pupil:#0a0b0e; --neck:#b39ad8; --neckbase:#7d8ba0; --bearing:#d3d8e0; --slipring:#d4ae55; --insert:#c89a5c; --flash:#ecc45a; --gcover:#a07c4a; --gpio:#3a414b; --ribbon:#9aa6b8; --tilt:#eb9a40; --tilthw:#6a7380;
       --tray:#9a82c2; --battery:#4f86d0; --deck:#ab93d2; --boards:#2f9a75;
       color-scheme:dark;
     }
@@ -47,7 +47,7 @@
     --eyes:#7d8ea6; --carrier:#5f6b80; --retainer:#8d7bb0; --display:#2bb6c6;
     --bezel:#23272e; --camera:#0c0e11; --shelf:#4f9d80; --pi5:#3d8a58; --speaker:#4a5264;
     --handle:#e0994f; --contact:#ff4a3d; --dboard:#4f9de0;
-      --pupil:#0a0b0e; --neck:#b39ad8; --neckbase:#7d8ba0; --bearing:#d3d8e0; --slipring:#d4ae55; --insert:#c89a5c; --flash:#ecc45a; --gcover:#a07c4a; --gpio:#3a414b; --ribbon:#9aa6b8;
+      --pupil:#0a0b0e; --neck:#b39ad8; --neckbase:#7d8ba0; --bearing:#d3d8e0; --slipring:#d4ae55; --insert:#c89a5c; --flash:#ecc45a; --gcover:#a07c4a; --gpio:#3a414b; --ribbon:#9aa6b8; --tilt:#eb9a40; --tilthw:#6a7380;
       --tray:#9a82c2; --battery:#4f86d0; --deck:#ab93d2; --boards:#2f9a75;
     color-scheme:dark;
   }
@@ -274,6 +274,11 @@
         <button type="button" id="mTable" aria-pressed="true">Jaw on a table</button>
       </div>
       <div class="readout" id="mountNote">The skull is held by the neck and the jaw swings down.</div>
+      <div class="row" role="group" aria-label="How the skull joins the neck">
+        <button type="button" id="jBolt" aria-pressed="true">Neck bolted on</button>
+        <button type="button" id="jTilt" aria-pressed="false">Tilt joint</button>
+      </div>
+      <div class="readout" id="jointNote">The neck's yoke bolts straight up into the skull's rear rim.</div>
     </div>
 
     <div class="grp">
@@ -349,6 +354,12 @@
       <div class="row">
         <button type="button" id="spin" aria-pressed="false">Spin</button>
         <button type="button" id="turn0">Face forward</button>
+      </div>
+      <div id="nodGrp" style="opacity:.45">
+        <span class="lbl">Nod on the tilt joint</span>
+        <div class="angle"><b id="nodDeg">0&deg;</b><span class="chip info" id="nodChip">tilt joint off</span></div>
+        <input type="range" id="nod" min="-30" max="27" step="1" value="0" aria-label="Head nod in degrees, plus is down" disabled>
+        <div class="readout" id="nodNote">Switch on the tilt joint (Mounting) to nod the head: + looks down, &minus; looks up.</div>
       </div>
     </div>
 
@@ -612,6 +623,9 @@
     {id:"neck",    name:"Neck (turns with head)",col:"--neck",   note:"new",      clip:true},
     {id:"collar",  name:"Neck clamp collar",   col:"--neck",    note:"new",      clip:false},
     {id:"neckbase",name:"Neck base (to body)", col:"--neckbase",note:"new",      clip:true},
+    {id:"tiltskull",name:"Tilt joint: skull plate",col:"--tilt", note:"optional", clip:false, off:true},
+    {id:"tiltneck",name:"Tilt joint: neck plate",col:"--tilt",  note:"optional", clip:false, off:true},
+    {id:"tilthw",  name:"Tilt joint: M5 bolt + knob",col:"--tilthw",note:"optional", clip:false, off:true},
     {id:"splitter",name:"GPIO splitter + ribbon plug",col:"--gpio", note:"mock",     clip:false},
     {id:"ttl",     name:"DYNAMIXEL TTL interface",col:"--gpio",  note:"mock",     clip:false},
     {id:"amps",    name:"Two I2S amps",        col:"--gpio",    note:"mock",     clip:false},
@@ -699,6 +713,11 @@
   var head=new THREE.Group(); head.position.set(0,-20,0); headPivot.add(head);
   var STATIONARY={neckbase:1,bearings:1,slipring:1};      // fixed to the body; the rest spins with the head
   var moving=new THREE.Group(); head.add(moving);
+  // neck side: turns with the head but doesn't nod; drops by the tilt joint's LIFT when the joint is fitted (the head
+  // frame stays put, so everything else in the page is unchanged)
+  var neckG=new THREE.Group(); neckG.position.set(0,-20,0); headPivot.add(neckG);
+  var baseG=new THREE.Group(); scene.add(baseG);
+  var NECKSIDE={neck:1,collar:1,tiltneck:1,tilthw:1};
   // eye screens, camera lenses, FOV cones and beams, in the LCD skull's eye frame; the AMOLED setup moves the whole rig
   // 15 mm forward with its eyes (skull_v7_eyes_forward.py, eye_dy in parts.py)
   var eyeRig=new THREE.Group(); head.add(eyeRig);
@@ -857,7 +876,7 @@
     } else m=new THREE.Mesh(geo(b64),mat);
     meshes[p.id]=m; if(p.off) m.visible=false;
     if(onTable && NECK_PARTS.indexOf(p.id)>=0) m.visible=false;
-    (p.id==="jaw"||p.id==="hub" ? moving : (STATIONARY[p.id] ? scene : head)).add(m);
+    (p.id==="jaw"||p.id==="hub" ? moving : (STATIONARY[p.id] ? baseG : (NECKSIDE[p.id] ? neckG : head))).add(m);
   }
 
   // orbit about the head's vertical (Z) axis, with damping; right-drag pans, wheel/pinch zooms
@@ -1254,7 +1273,7 @@
   function setAngle(d){
     // on the neck the skull is held and the jaw swings; on the table the jaw is held and the
     // skull tips back about the same pivot axis (X, through the origin), by the same angle
-    head.rotation.x=onTable?-d*Math.PI/180:0;
+    headPose(d);
     moving.rotation.x=d*Math.PI/180;
     degEl.textContent=(d%1?d.toFixed(1):d)+"°";
     var c=curve.length?at(d):{L:0,R:0,N:0,ov:0};
@@ -1283,7 +1302,7 @@
     for(var i=0;i<contactKeys.length;i++){ if(contactKeys[i]<=d+1e-6) keyA=contactKeys[i]; }
     for(var k in contactMeshes) contactMeshes[k].visible=showContacts && hit && (+k===keyA);
     var nA=null; for(var q=0;q<neckKeys.length;q++){ if(neckKeys[q]<=d+1e-6) nA=neckKeys[q]; }
-    for(var nk in neckMeshes) neckMeshes[nk].visible=showContacts && (c.N||0)>0 && (+nk===nA);
+    for(var nk in neckMeshes) neckMeshes[nk].visible=showContacts && !joint && (c.N||0)>0 && (+nk===nA);
     if(cursor){ cursor.setAttribute("x1",sx(d)); cursor.setAttribute("x2",sx(d)); }
     updTorque(d);
     draw();
@@ -1291,8 +1310,54 @@
   ang.addEventListener("input",function(){ stop(); setAngle(+ang.value); });
   document.getElementById("limit").addEventListener("click",function(){ stop(); var L=onTable?50:33; ang.value=L; setAngle(L); });
 
+  // ---------- tilt joint (neck_tilt.py): skull plate + neck plate + M5 knob between the skull and the unchanged neck ----------
+  // The head frame stays put: the neck side drops by LIFT and the head nods about the joint's axis (X, at Y AXIS_Y,
+  // Z AXIS_Z - LIFT in the head frame). + nods down. jaw_limit: largest clear jaw angle at each nod (0.5 deg steps).
+  var joint=false, nodA=0, TILT={LIFT:24.5,AXIS_Y:35,AXIS_Z:-40.85,NOD_MIN:-30,NOD_MAX:27,jaw_limit:[]};
+  var nodEl=document.getElementById("nod"), nodDegEl=document.getElementById("nodDeg"), nodNote=document.getElementById("nodNote"), nodChip=document.getElementById("nodChip");
+  function headPose(d){
+    if(onTable){ head.rotation.x=-d*Math.PI/180; head.position.set(0,-20,0); }
+    else {
+      var t=(joint?nodA:0)*Math.PI/180, y=TILT.AXIS_Y, z=TILT.AXIS_Z-TILT.LIFT, c=Math.cos(t), s=Math.sin(t);
+      head.rotation.x=t; head.position.set(0,-20+y-(y*c-z*s),z-(y*s+z*c));
+    }
+    neckG.position.z=baseG.position.z=joint?-TILT.LIFT:0;
+  }
+  function jawLimitAt(n){
+    var L=TILT.jaw_limit, i; if(!L.length) return null;
+    for(i=0;i<L.length-1 && L[i+1][0]<=n;i++);
+    if(i>=L.length-1) return L[L.length-1][1];
+    var f=(n-L[i][0])/(L[i+1][0]-L[i][0]); return Math.floor((L[i][1]+(L[i+1][1]-L[i][1])*f)*2)/2;
+  }
+  function showNod(){
+    var on=joint && !onTable;
+    document.getElementById("nodGrp").style.opacity=on?"":"0.45"; nodEl.disabled=!on;
+    nodDegEl.textContent=(nodA>0?"+":"")+nodA+"\u00b0"; nodEl.value=nodA;
+    nodChip.textContent=on?(nodA>0?"looking down":nodA<0?"looking up":"level"):(joint?"on the table":"tilt joint off");
+    if(!on){ nodNote.textContent=joint?"On the table the joint has nothing to nod against.":"Switch on the tilt joint (Mounting) to nod the head: + looks down, \u2212 looks up."; return; }
+    var j=jawLimitAt(nodA);
+    nodNote.textContent=nodA>=TILT.NOD_MAX?"Limit: at +"+TILT.NOD_MAX+"\u00b0 the Pi shelf meets the neck's hub. ":"";
+    nodNote.textContent+="At this nod the jaw clears the neck side up to "+j+"\u00b0"+(j<33?" (nodding down swings the chin back toward the neck tube)":"")+". Looking up, nothing touches before "+TILT.NOD_MIN+"\u00b0.";
+  }
+  function setNod(n){ nodA=Math.max(TILT.NOD_MIN,Math.min(TILT.NOD_MAX,Math.round(n))); showNod(); setAngle(+ang.value); draw(); }
+  nodEl.addEventListener("input",function(){ setNod(+nodEl.value); });
+  function setJoint(on){
+    if(bmode) leaveBuild();
+    joint=on; if(!on) nodA=0;
+    document.getElementById("jBolt").setAttribute("aria-pressed",String(!on));
+    document.getElementById("jTilt").setAttribute("aria-pressed",String(on));
+    ["tiltskull","tiltneck","tilthw"].forEach(function(id){ var c=document.getElementById("chk-"+id); if(c && c.checked!==on){ c.checked=on; c.dispatchEvent(new Event("change")); } });
+    document.getElementById("jointNote").innerHTML=on?
+      "Printed tilt joint between the skull and the unchanged neck: the head sits "+TILT.LIFT+"&nbsp;mm higher. Loosen the knob two turns and the head lifts straight off; the skull side is only a 4&nbsp;mm band on the rear rim, so the Pi's plugs can be reached.":
+      "The neck's yoke bolts straight up into the skull's rear rim.";
+    gapCache={}; showNod(); setAngle(+ang.value); draw();
+  }
+  document.getElementById("jBolt").addEventListener("click",function(){ setJoint(false); });
+  document.getElementById("jTilt").addEventListener("click",function(){ setJoint(true); });
+  getJSON("neck_tilt.json").then(function(t){ TILT=t; showNod(); setAngle(+ang.value); }).catch(function(e){ console.error(e); });
+
   // ---------- mounting: on the neck, or the head standing on its jaw on a table ----------
-  var onTable=true, NECK_PARTS=["neck","collar","neckbase","bearings","slipring"];
+  var onTable=true, NECK_PARTS=["neck","collar","neckbase","bearings","slipring","tiltneck","tilthw"];
   var TABLE_Z=-106.6;                          // flat underside of the jaw (jaw), at rest
   var table=new THREE.Mesh(new THREE.BoxGeometry(900,700,18),new THREE.MeshLambertMaterial({color:0x8a6d4e}));
   table.position.set(0,-120,TABLE_Z-9-0.05); table.layers.enable(1); table.visible=false; scene.add(table);
@@ -1332,7 +1397,7 @@
     table.visible=t;
     if(t) setTurn(0);
     turnGrp.style.opacity=t?"0.45":""; turnEl.disabled=t; spinBtn.disabled=t||reduceMotion; document.getElementById("turn0").disabled=t;
-    limitBtn.textContent=t?"Go to limit (50°)":"Go to limit (33°)";
+    limitBtn.textContent=t?"Go to limit (50°)":"Go to limit (33°)"; showNod();
     mountNote.textContent=t?"No neck. The jaw sits flat on the table and stays put; the servos tip the whole skull back instead. Jaw limit without the neck is 50°.":
       "The skull is held by the neck and the jaw swings down.";
     setAngle(+ang.value);
@@ -1956,7 +2021,8 @@
     splitter:[0,0,-240,0], ribbon:[0,0,-240,0], pi5:[0,0,-270,0], amps:[0,0,-275,0], ttl:[0,0,-275,0], speaker:[0,0,-282,0], shelf:[0,0,-300,0],
     gpio:[0,0,40,0], insert:[0,0,70,0], gcover:[0,0,100,0], flashlight:[0,0,140,0], handle:[0,0,150,0],
     hub:[0,-50,-40,0], jaw:[0,-110,-140,0],
-    neck:[0,160,-20,0], bearings:[0,160,-100,0], collar:[0,160,-140,0], slipring:[0,160,-170,0], neckbase:[0,160,-220,0]
+    neck:[0,160,-20,0], bearings:[0,160,-100,0], collar:[0,160,-140,0], slipring:[0,160,-170,0], neckbase:[0,160,-220,0],
+    tiltskull:[0,160,60,0], tiltneck:[0,160,20,0], tilthw:[90,160,20,0]
   };
   var EYE_STEP={lcd:{t:"Eye screens", parts:["carrier","display","cradle","dboard"], view:[-260,300,230],
      seq:[{ids:["carrier"]},{ids:["dboard"],to:"cradle"},{ids:["display"]},{ids:["cradle","dboard"]}],
@@ -2058,6 +2124,14 @@
           "Lower the head onto the base: rotating wires up the tube bore, tube down through both bearings and the collar until its step sits on the top bearing.",
           "Tighten the collar's set screw through the front window, so the head can't lift off. Bolt the base to the body, 4 &times; M4."],
      hw:["2 &times; 6808-2RS bearing","3 &times; M3&times;8 self-tapping","M3&times;10 set screw + nut","4 &times; M4 to the body"]},
+    {t:"Tilt joint (optional)", parts:["tiltneck","tilthw","tiltskull"], view:[-260,260,40],
+     seq:[{ids:["tiltneck"]},{ids:["tilthw"],to:"tiltneck"},{ids:["tiltskull"]}],
+     txt:["Only with the tilt joint switched on (Mounting). It goes between the skull and the neck, which stay as they are; the head ends up 24.5&nbsp;mm higher.",
+          "Press 5 M3 nuts into the pockets on top of the neck plate. Set it on the neck's yoke and screw 5 &times; M3&times;8 socket heads up through the yoke's counterbores into the nuts.",
+          "Screw the skull plate up under the skull's rear rim with 5 &times; M3&times;10 flat heads (countersunk) into the rim's pilots, fingers hanging down at the back.",
+          "Drop the M5&times;35 hex bolt into the left finger's hex pocket, then lower the head so the skull plate's two slotted fingers slide down between the neck plate's three, onto the bolt. Thread the knob on from the right and tighten it at the angle you want.",
+          {tip:"Quick release: loosen the knob about two turns and lift the head straight up off the bolt. The skull side is only a 4&nbsp;mm band on the rim, so the opening behind the Pi shelf is clear to reach the Pi's plugs. Leave the rotating wires 25&nbsp;mm longer than for the bolted neck."}],
+     hw:["5 &times; M3 nut","5 &times; M3&times;8 socket head","5 &times; M3&times;10 countersunk","M5&times;35 hex bolt","M5 nut (in the knob)"]},
     {t:"Finished", parts:[], seq:[], cables:true, frame:["skull","jaw","neckbase","flashlight"], view:[-300,-360,160],
      txt:["<b>Set the jaw servo limit to 33&deg;.</b> Past 35.5&deg; the chin hits the front of the neck base.",
           "Pick the Flashlight expression to see the lamp, or Cycle speech to watch the jaw.",

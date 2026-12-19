@@ -31,6 +31,7 @@ not a part.
 | Neck (yoke + tube, turns with the head) | 1 | `14_neck_x1.stl` | 99.5 cm3 | 6 |
 | Neck base (bearing housing, bolts to the body) | 1 | `15_neck_base_x1.stl` | 96.7 cm3 | 6 |
 | Neck clamp collar | 1 | `16_neck_collar_x1.stl` | 1.9 cm3 | 6 |
+| Tilt joint, optional (neck plate + skull plate + knob): quick-release nod joint between the unchanged skull and neck | 1 each | `32_neck_tilt_NECK_PLATE_x1.stl`, `33_neck_tilt_SKULL_PLATE_x1.stl`, `34_neck_tilt_KNOB_x1.stl` | 8.2 + 6.3 + 1.5 cm3 | - |
 | Servo bracket, left (v2, with battery pads) | 1 | `06_servo_bracket_L_x1.stl` | 7.0 cm3 | 4 |
 | Servo bracket, right (v2, with battery pads) | 1 | `07_servo_bracket_R_x1.stl` | 7.0 cm3 | 4 |
 | Jaw drive hub (same part both sides) | 2 | `08_jaw_drive_hub_x2.stl` | 2.5 cm3 each | 4 |
@@ -107,10 +108,13 @@ Print notes:
 | M3 x 20 socket head, self-tapping | 2 | GPIO flashlight + insert, front pair only (only with the flashlight; the rear pair stay M2 x 12 hex bolts) |
 | M3 x 16 socket head, self-tapping | 5 | Neck yoke up into the skull's rear rim |
 | M3 x 8 self-tapping | 3 | Slip-ring flange to the neck base floor |
+| M3 x 8 socket head + M3 nut | 5 + 5 | Only with the tilt joint (32-34): neck plate onto the neck's yoke, up through the yoke's counterbores into nuts pressed into the plate (instead of the 5 x M3 x 16 yoke screws) |
+| M3 x 10 countersunk (flat head), self-tapping | 5 | Only with the tilt joint: skull plate up into the rim pilots |
+| M5 x 35 hex bolt + M5 nut | 1 + 1 | Only with the tilt joint: the knuckle bolt; head in the neck plate's hex pocket, nut pressed into the knob |
 | M3 x 10 set screw + M3 nut | 1 + 1 | Clamp collar onto the neck tube (nut in the collar's slot) |
 | M3 screw, supplied with the USB-C extension (11 mm) | 2 | Charge port: from outside the skull into the flange |
 | M4 bolt (length to suit your body) | 4 | Neck base to the body/stand (76 x 45 mm rectangle) |
-| 6808-2RS bearing, 40 x 52 x 7 | 2 | Neck base |
+| 6808-2RS bearing, 40 x 52 x 7 | 2 | Neck base (not needed with the printed neck base 28 + sleeve 29) |
 | Hook-and-loop strap, 20-22 mm wide, ~250 mm | 2 | Pack to tray |
 | CA glue (medium) | 1 | Display carriers and eye board cradles (LCD) or harnesses (AMOLED), bezels, pupil rings, speakers |
 | Zip ties, 2.5 mm wide, short | 4 (LCD) / 2 (AMOLED) | LCD: HDMI and USB leads to each cradle's tie plate. AMOLED: each USB-C lead to its harness tongue |
@@ -138,6 +142,7 @@ before final assembly.
 | Pi 5 CSI cable, 22-pin to 15-pin | 2 | Bought: Wonrabai 200 mm and Waveshare 300 mm. The Arducam's own 300 mm flex passes through the 26.5 x 7.5 mm slot in each barrel. **Both the Arducam end and these cables' 15-pin end are bare flex tails, so joining them needs a 15-pin 1 mm FFC coupler (extension board) per camera - not on the order** |
 | Capsule slip ring, 22 mm body, max 30 mm tall, 44 mm flange with 3 holes on 35 mm PCD (e.g. 12-circuit, 2 A) | 1 | **(assumed)** Bolts to the neck base floor; rotating wires run up the 26 mm tube bore into the head, fixed wires leave through the base |
 | 40-pin GPIO extension ribbon, female-to-male, 20 cm: UCTRONICS U6033 (Amazon B07D991KMR) | 1 | Bought. Female end on the Pi header. The male end is a standard shrouded 2.54 mm male IDC plug, 61.1 x 8.4 x 13.0 mm (Wurth WR-BHD 612 040 258 21 outline; shroud cavity 56.1 x 6.3), the ribbon leaving one long side near the bottom. It clicks into the crown insert from below, no glue |
+| BATIGE square single-port USB 3.0 panel flush mount extension with buckle, 1 ft (Amazon B0BDWV1BCV) | 1 | Bought. Only with crown insert 26 or 27: snaps into the crown so a thumb drive plugs into the top of the head; male end to a Pi 5 USB port. Bezel 28 x 18, 25.4 deep (listing); cut-out size not listed, check with the fit coupon (30) |
 | Speaker, 28 mm round, 8 ohm, 1-2 W, 5 mm deep max | 2 | **(assumed)** |
 | I2S amplifier, MAX98357A breakout | 1 | Mono: drives both speakers wired in parallel (4 ohm load). The Pi 5 has no analog audio. Flat on the shelf, centred between the speakers, foam tape. Leave SD open on an Adafruit board; on a clone with no SD pull-up add 1 Mohm SD to Vin |
 

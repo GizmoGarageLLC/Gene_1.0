@@ -17,7 +17,11 @@ groups={
  "speaker":[P["speakers"]], "handle":[P["handle"]],
  "tray":[P["tray"]], "deck":[P["deck"]], "battery":[P["battery"]], "boards":[P["boards"]],
  "neck":[P["neck"]], "neckbase":[P["neck_base"]], "collar":[P["neck_collar"]], "bearings":[P["bearings"]], "slipring":[P["slip_ring"]],
- "splitter":[P["splitter"]], "ttl":[P["ttl"]], "amps":[P["amps"]]}
+ "splitter":[P["splitter"]], "ttl":[P["ttl"]], "amps":[P["amps"]],
+ # quick-release tilt joint (neck_tilt.py), optional: the skull plate in the head frame; the neck plate and the bolt +
+ # knob in the neck's frame (the page drops the neck side by LIFT when the joint is switched on)
+ "tiltskull":[L("neck_tilt_skull_plate.stl")], "tiltneck":[L("neck_tilt_neck_plate.stl")], "tilthw":[L("mocks/neck_tilt_hardware.stl")]}
+shutil_meta=json.load(open("neck_tilt_meta.json")); json.dump(shutil_meta,open("web/neck_tilt.json","w"))
 # the sim switches between setups in place: the parts that differ go in as <id><suffix>.json next to the default ones
 # (power bank: tray, deck, battery, boards; AMOLED eyes: its own skull (eyes 15 mm forward), carrier = the harness,
 # display = the board + USB-C plug, and the bezel, camera and pupil 15 mm further forward)
