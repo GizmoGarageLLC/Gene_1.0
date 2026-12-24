@@ -1,0 +1,23 @@
+[Unit]
+Description=Gene - jaw (twin XL330 on the U2D2, follows what Gene says: state/mouth.json, else the panel slider)
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/gene
+# settings (see gene_jaw.py): GENE_JAW_ZERO, GENE_JAW_SIGN, GENE_JAW_SCALE, GENE_JAW_MAX, GENE_JAW_LEAD_MS, GENE_JAW_CURRENT
+Environment=GENE_JAW_PORT=/dev/dynamixel
+# 2026-12-13: open is the servos POSITIVE direction (a sagging jaw reads higher ticks; +1 opens freely, -1 pushed it shut)
+Environment=GENE_JAW_SIGN=1
+# 2026-12-13: fully closed found by stepping with the user watching (old 2048 was ~14 deg open)
+# 2026-12-24: was 1889, ~10 deg open; contact felt at ~1772; user then asked for two 1-deg steps down
+Environment=GENE_JAW_ZERO=1787
+# 2026-12-13: measured step lag ~90 ms opening, ~120 ms closing (to halfway); lead a bit past that
+Environment=GENE_JAW_LEAD_MS=130
+ExecStart=%h/gene/venv/bin/python -u %h/gene/gene_jaw.py
+Restart=always
+RestartSec=3
+StandardOutput=append:%h/gene/state/jaw.log
+StandardError=append:%h/gene/state/jaw.log
+
+[Install]
+WantedBy=default.target

@@ -14,7 +14,7 @@ commands change, kept in state/volume.json) for most replies, louder when his mo
 looks angry/surprised), quieter with [meek] (or sad/sleepy) - STYLES, relative to the regular level, so 75 -> 100 / 45.
 Mouth calls use(style) before each sentence; sound bites and command results are at the regular level.
 """
-import json, os, re, subprocess
+import json, os, re, subprocess, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "state", "volume.json")
@@ -90,7 +90,9 @@ def regular():
 
 
 def level(style=None):
-    """The volume for a sentence: regular, or "loud" / "meek" relative to it."""
+    """The volume for a sentence: regular, or "loud" / "meek" relative to it; "max" = full volume (Halloween scares)."""
+    if style == "max":
+        return MAX
     return min(max(regular() + STYLES.get(style, 0), MIN), MAX)
 
 
@@ -114,7 +116,7 @@ def get():
 def set_percent(p):
     """A new regular level, kept across restarts."""
     global _applied
-    tmp = STATE + ".tmp"
+    tmp = f"{STATE}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w") as f:
         json.dump({"regular": p}, f)
     os.replace(tmp, STATE)

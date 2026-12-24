@@ -1,0 +1,14 @@
+[Unit]
+Description=Gene - self-regulation and thoughts (vitals, self-repair, inner thoughts that may speak up: gene_self.py)
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/gene
+ExecStart=%h/gene/venv/bin/python -u %h/gene/gene_self.py
+Restart=always
+RestartSec=10
+StandardOutput=null
+StandardError=append:%h/gene/state/self.log
+
+[Install]
+WantedBy=default.target

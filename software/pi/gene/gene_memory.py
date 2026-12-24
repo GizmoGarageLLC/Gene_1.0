@@ -181,12 +181,13 @@ class Memory:
 
     # ---- storage ----
     def _save_pending(self):
-        with open(PENDING + ".tmp", "w") as f:
+        tmp = f"{PENDING}.{os.getpid()}.{threading.get_ident()}.tmp"   # per thread: the chat and the consolidation thread both save it
+        with open(tmp, "w") as f:
             json.dump(self.pending, f)
-        os.replace(PENDING + ".tmp", PENDING)
+        os.replace(tmp, PENDING)
 
     def _save(self):
-        tmp = FACTS + ".tmp"
+        tmp = f"{FACTS}.{os.getpid()}.{threading.get_ident()}.tmp"
         with open(tmp, "w") as f:
             json.dump(self.facts, f, indent=1)
         os.replace(tmp, FACTS)
@@ -198,9 +199,10 @@ class Memory:
         """Remembers that these facts are wrong, so consolidation can't learn them again."""
         self.wrong = (self.wrong + list(texts))[-200:]
         self.wrong_vecs = self.embed(self.wrong)
-        with open(WRONG + ".tmp", "w") as f:
+        tmp = f"{WRONG}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with open(tmp, "w") as f:
             json.dump(self.wrong, f, indent=1)
-        os.replace(WRONG + ".tmp", WRONG)
+        os.replace(tmp, WRONG)
 
     def add(self, text, kind="fact", src="learned"):
         """Stores a fact; one that says nearly the same as an old one replaces it (newest wins)."""
@@ -377,7 +379,7 @@ class Memory:
     # ---- chat history across restarts ----
     @staticmethod
     def save_history(history):
-        tmp = HISTORY + ".tmp"
+        tmp = f"{HISTORY}.{os.getpid()}.{threading.get_ident()}.tmp"
         with open(tmp, "w") as f:
             json.dump({"time": time.time(), "history": history}, f)
         os.replace(tmp, HISTORY)
@@ -406,7 +408,8 @@ class Memory:
         messages = [{"role": "system", "content": EXTRACT.format(speaker=speaker)}, {"role": "user", "content": text}]
         try:    # gene_brain: Claude, else the Jetson
             out = _parse(gene_brain.complete(messages, schema=SCHEMA, max_tokens=500, timeout=120,
-                                             options={"temperature": 0, "num_predict": 500}))
+                                             options={"temperature": 0, "num_predict": 500},
+                                             order=("claude", "jetson")))  # background: Claude first, don't evict chat cache
         except Exception as e:
             log("memory: consolidation failed, will retry:", e)
             with self.lock:
@@ -453,6 +456,8 @@ class Memory:
         quiet = lambda: time.time() - self.last_heard > idle_after and not busy()
         while True:
             time.sleep(5)
+            if not gene_brain.any_up(("claude", "jetson")):
+                continue        # no brain reachable (network down): wait, instead of failing every 5 s
             if self.pending and quiet():
                 log(f"memory: consolidating {len(self.pending)} exchanges")
                 self.consolidate()

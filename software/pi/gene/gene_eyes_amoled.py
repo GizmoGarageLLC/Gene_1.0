@@ -13,7 +13,7 @@ Run:  /usr/bin/python3 ~/gene/gene_eyes.py --amoled     (or GENE_EYES=amoled; ge
       python3 gene_eyes_amoled.py [--port /dev/ttyACM0 ...]
       python3 gene_eyes_amoled.py --set-side right --port /dev/ttyACM0      (once per board)
 """
-import glob, json, os, random, sys, time
+import glob, json, os, random, socket, sys, time
 
 import gene_eyes as ge
 
@@ -22,6 +22,23 @@ RESEND = 2.0            # s: everything is sent again this often (a board that r
 SCAN = 3.0              # s between looks for boards plugged in or out
 NO_BLINK = ("sleepy", "wink", "scary", "flashlight")
 VERBOSE = "-v" in sys.argv
+EARS = os.environ.get("GENE_EARS", "1") != "0"   # forward mic audio to gene_ears.py (DOA + virtual mic)
+EARS_SOCK = f"{os.environ.get('XDG_RUNTIME_DIR', '/run/user/%d' % os.getuid())}/gene_ears.sock"
+_ears_sock = None
+
+
+def ears_send(side, line):
+    """Forward one {"a":...} frame (raw bytes) to gene_ears.py, tagged with the eye side. Cheap and lossy:
+    a Unix datagram, dropped if the ears process isn't up - never blocks or breaks the eye loop."""
+    global _ears_sock
+    if not EARS:
+        return
+    try:
+        if _ears_sock is None:
+            _ears_sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        _ears_sock.sendto((side[:1] or "?").encode() + line, EARS_SOCK)
+    except OSError:
+        pass
 
 
 def log(*a):
@@ -53,7 +70,7 @@ class Port:
 
     def lines(self):
         try:
-            chunk = self.s.read(4096) if self.s else os.read(self.fd, 4096)
+            chunk = self.s.read(65536) if self.s else os.read(self.fd, 65536)
         except BlockingIOError:
             chunk = b""
         self.buf += chunk or b""
@@ -79,6 +96,7 @@ class Board:
         self.side = None            # physical side, from its hello
         self.sent = {}              # last value of each key sent
         self.sent_t = 0.0
+        self.status = None          # the board's last {"status": ...} report, if it sends any
 
     def ask(self):
         self.port.send({"hello": 1})
@@ -88,8 +106,10 @@ def main(fixed=None):
     mood = ge.Mood()
     t0 = time.monotonic()
     boards = {}                     # path -> Board
-    anim = dict(next_blink=2.5, blinking_until=0.0, next_gaze=0.0, emote=None, hidden_until=0.0, tilt_t=None)
+    anim = dict(next_blink=2.5, blinking_until=0.0, next_gaze=0.0, emote=None, hidden_until=0.0, tilt_t=None, last_blink=0.0)
     last_scan = -SCAN
+    level_t = (ge._read(ge.SELFLEVEL) or {}).get("t", 0)      # gene_eyes.selflevel(): switch / recalibrate by voice
+    level_cal = (ge._read(ge.SELFLEVEL) or {}).get("cal", 0)
 
     def present():
         return [b for b in boards.values() if b.side]
@@ -116,6 +136,34 @@ def main(fixed=None):
                         log(f"{p}: {e}")
             for p in [p for p in boards if p not in found or not os.path.exists(p) and not p.upper().startswith("COM")]:
                 log(f"board on {p} gone"); boards.pop(p).port.close()
+            # a board that missed the first hello (still booting when we opened it, e.g. right after a Pi reboot) would
+            # never be told anything and would blink on its own clock: keep asking until it says which eye it is
+            for b in boards.values():
+                if not b.side:
+                    try:
+                        b.ask()
+                    except OSError as e:
+                        log(f"{b.path}: {e}")
+            # tell gene_client which eye screens are working (gene_eyes.eye_boards; tmpfs, not the SD card)
+            try:
+                tmp = ge.BOARDS + ".tmp"
+                with open(tmp, "w") as f:
+                    json.dump({"t": time.time(), "sides": [b.side for b in present()],
+                               # what each board was last told to draw, so Gene can say what his screens are doing
+                               "showing": {b.side: dict(b.sent) for b in present()},
+                               "hidden": max(0, round(anim["hidden_until"] - now)),
+                               "blink": round(time.time() - (now - anim["last_blink"]), 1) if anim["last_blink"] else 0,
+                               "status": {b.side: b.status for b in present() if b.status}}, f)
+                os.replace(tmp, ge.BOARDS)
+            except OSError:
+                pass
+            sl = ge._read(ge.SELFLEVEL) or {}
+            if sl.get("t", 0) != level_t:
+                level_t = sl.get("t", 0)
+                if "on" in sl:
+                    broadcast({"selflevel": bool(sl["on"])}); log("self-leveling", "on" if sl["on"] else "off")
+                if sl.get("cal", 0) != level_cal:
+                    level_cal = sl.get("cal", 0); broadcast({"levelcal": 1}); log("self-leveling: head is upright now")
         # ---- what the boards say
         for b in list(boards.values()):
             try:
@@ -123,6 +171,9 @@ def main(fixed=None):
             except OSError as e:
                 log(f"{b.path}: {e}"); boards.pop(b.path).port.close(); continue
             for line in lines:
+                if line[:5] == b'{"a":':
+                    ears_send(b.side or "?", line)
+                    continue
                 try:
                     msg = json.loads(line)
                 except ValueError:
@@ -131,13 +182,20 @@ def main(fixed=None):
                     if b.side != msg.get("side"):
                         log(f"{b.path} is Gene's {msg.get('side')} eye ({msg.get('fw')})")
                     b.side, b.sent = msg.get("side"), {}          # (re)booted: send it everything
+                    if EARS and b.side:
+                        try:
+                            b.port.send({"mic": True})             # start streaming its mics to gene_ears.py
+                        except OSError:
+                            pass
                 elif "poke" in msg:
                     n = len(present()); p = msg["poke"]
                     eye = (b.sent.get("as") or b.side) if n >= 2 else None
                     log(f"poked {eye + ' ' if eye else ''}eye x{p.get('taps')}{' in the lens' if p.get('center') else ''}")
                     ge._write(ge.POKE, {"t": time.time(), "eye": eye, "taps": p.get("taps", 1), "center": bool(p.get("center"))})
-                elif "status" in msg and VERBOSE:
-                    log(f"{b.side or b.path}: {msg['status']}")
+                elif "status" in msg:
+                    b.status = msg["status"]
+                    if VERBOSE:
+                        log(f"{b.side or b.path}: {msg['status']}")
                 elif "hide" in msg:
                     log(f"hidden for {ge.HIDE_FOR} s")
                     anim["hidden_until"] = now + ge.HIDE_FOR
@@ -153,6 +211,7 @@ def main(fixed=None):
                 anim["next_blink"] = t + 1.5
         if mood.emote not in NO_BLINK and t > anim["next_blink"]:
             broadcast({"blink": 1})
+            anim["last_blink"] = now
             anim["next_blink"] = t + 0.32 + 2.2 + random.random() * 3.5
         if mood.emote != "loading" and t > anim["next_gaze"]:
             broadcast({"gaze": [round(random.uniform(-1, 1), 3), round(random.uniform(-0.7, 0.7), 3)]})

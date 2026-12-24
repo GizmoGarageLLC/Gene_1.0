@@ -77,7 +77,8 @@ nightly self-review. You have full shell access on this Pi. Work in `~/gene`.
   `(camera: ...)`, `(eyes: ...)`), then `Joshua says: <what was heard>`. Context-first made the 3B model actually use its
   memories (12/12 vs mostly "I don't know" with them after the words). `chat_sentences` strips echoed lines.
 - `gene_tts.py`: Gene's voice (`piper/voices/gene.onnx`, his own trained Piper voice - never replace it)
-  plus per-phoneme mouth shapes (visemes) for the jaw.
+  plus per-phoneme mouth shapes (visemes) for the jaw. Hums ("Hmm", "HMMM", "Mmm", "Mm-hm") are said as a hum via
+  `gene_tts.HUMS` phonemes (2026-12-13, asked by voice: espeak spelled them as letters).
 - AMOLED eyes (2026-11-16): with the 1.75" AMOLED boards instead of HDMI screens, `gene_eyes.py` hands over to
   `gene_eyes_amoled.py` (`--amoled`, `GENE_EYES=amoled`, or Espressif boards in /dev/serial/by-id at start). Each board draws
   the eye itself (`firmware/gene_eye/` in the Gene 1.0 repo); this sends faces, lids, progress, swap, tilt and a shared
@@ -108,6 +109,9 @@ nightly self-review. You have full shell access on this Pi. Work in `~/gene`.
   check) toggles `state/eye_swap.json`; the eyes window reverses its monitor order within a second (each screen shows the
   other eye, lids/winks/pokes follow). Saying it again puts them back. Not "switch off/on". Said exactly. That day both round 480x480 eye
   screens were on HDMI 0 and 1 (the PocketTerm screen was no longer listed).
+  2026-10-13 (asked in the web panel: "the angry eyes' eyelids are going opposite"): the swap set on 2026-10-08 was
+  switched back off (`state/eye_swap.json` swapped=false). It had made up for the upside-down picture; once UPSIDE_DOWN
+  fixed that, the swap put each eye's inboard side (`Eye.inner`: angry/sad lid slant) on the outer edge. Leave it unswapped.
   The eye screens are mounted upside down (2026-10-13, asked by voice): `gene_eyes.UPSIDE_DOWN` turns each eye's drawing
   180 deg in `draw` (taps only use the distance from the centre, so pokes are unaffected).
   The eye screens lean inwards (tops toward the nose; 2026-10-13, asked by voice): `gene_eyes.TILT_OUT` (8 deg) turns each
@@ -118,7 +122,9 @@ nightly self-review. You have full shell access on this Pi. Work in `~/gene`.
   eyes a bit more outwards / in a bit" (bit = 2, tiny bit = 1, a lot = 6, else 3 deg), "set your eye rotation to 10 degrees",
   "straighten your eyes" (= 0), "reset your eye rotation" (= TILT_OUT), "how much are your eyes rotated?". Kept per PHYSICAL
   side in `state/eye_tilt.json` (deg clockwise as seen from the front; Gene's right eye = viewer's left screen), max 45;
-  TILT_OUT is only the default. "Rotate your eyes" alone = he says how to ask. Said exactly.
+  Since 2026-12-19 (asked by voice) the default is `gene_eyes.TILT_DEFAULT` = the tuned turn, left 23 / right 8 deg INWARDS
+  (eye_tilt.json left -23, right 8 clockwise; status line "left -23, right -8 degrees outwards"): used when eye_tilt.json is
+  missing and on "reset your eye rotation" (which before never saved, so it reset nothing). TILT_OUT is no longer used. "Rotate your eyes" alone = he says how to ask. Said exactly.
   Follow-ups (2026-10-13, asked "make sure that you can" after "tilt your eyes a bit more outwards" was heard as "Families a bit
   more outwards" and the model only PRETENDED to turn them): within `TILT_FOLLOW` (2 min) of a turn or the how-to-ask answer,
   "a bit more outwards", "(a bit) more", "again", "try doing it substantially" (substantially/a lot = 6 deg) need no eye word
@@ -164,6 +170,24 @@ nightly self-review. You have full shell access on this Pi. Work in `~/gene`.
   models/piper), ~/Desktop (all of Gene Robot) and /media/bennjo (USB); without a "file" word only text files whose name
   is (nearly) all heard. Markdown cleaned, PDFs via pdftotext, binary files refused. ~80 words a part ("part 1 of 6"),
   then "keep reading" / "read more" / "go on" / "read it again" (10 min). Voiced a sentence at a time (`by_sentence`).
+- `gene_halloween.py`: HALLOWEEN MODE (since 2026-10-13, asked in the web panel): "turn on / turn off Halloween mode",
+  "is Halloween mode on?" (checked right after SSH, said exactly), or the web panel's "Halloween mode" button
+  (`/api/halloween`). Kept in `state/halloween.json` (survives restarts; since 2026-10-13, asked "keep it in halloween mode
+  unless told otherwise and every 5 seconds check ...", NO file = ON - only "turn off" stops it). While on, gene_client's
+  `halloween_watch` makes the Seer look every `LOOK_EVERY` 2 s (was 5; 2026-10-13, asked "every 2 seconds ... a lot more punchy
+  and spook the person full vol") (`Seer.every`, else DETECT_EVERY; anyone in view counts,
+  standing looking or walking past) and when YOLO sees a person after nobody for `AWAY` (6 s, > 2 looks) - not
+  whoever was there when it started, not more than once per `COOLDOWN` (20 s), not mid-turn or while Gene talks - the eyes
+  go `scary` (8 s) and he plays `state/sounds/halloween/jump-scare.wav` at FULL volume (style "max" = `gene_volume.MAX`,
+  whatever his regular level): a jump scare, loud from the first ms - myinstants "Lion Growls" 0.7 s snarl (its silent
+  lead-in cut) straight into "Lion.Roar" from its peak, bass-boosted, compressed, limited hot, ~3.5 s; rebuilt by
+  `./venv/bin/python gene_halloween.py` if missing). `Mouth.play(..., style, keep)`.
+- `gene_riddles.py`: RIDDLE MODE (since 2026-10-16, asked by voice: "upgrade yourself for riddle mode and I'll tell you when to
+  stop"): "riddle mode" / "turn on riddle mode" / "let's do some riddles" -> the model says so and asks a first riddle
+  (`START` line); then every turn gets `gene_riddles.LINE` (judge the guess, hint or give the answer if they give up, ask a
+  new one; backchannel one-liners are off while riddling). "Stop riddle mode" / "stop doing riddles" / "no more riddles"
+  end it (said exactly); "are you in riddle mode?" asks. Kept in `state/riddle.json` (no file = off; survives restarts).
+  Checked right after Halloween mode. Status line says `riddle mode on`. Turned on at the 2026-10-16 upgrade.
 - `gene_usb.py`: USB sticks by voice ("what's on the USB?", "put your gene clock file / state folder / memories / our
   conversations / your voice on the USB", "back yourself up to the USB" = ~/gene without venv, "write a note on the USB saying
   ...", "write hello world on the USB" -> `Gene note <date time>.txt`, "eject the USB"). Found with lsblk (disk on the usb bus);
@@ -191,10 +215,30 @@ nightly self-review. You have full shell access on this Pi. Work in `~/gene`.
   STAGED with `sudo rpi-eeprom-update -a` (`/boot/firmware/pieeprom.upd` + `recovery.bin`); it flashes at the next reboot.
   Not rebooted. Cancel with `sudo rpi-eeprom-update -r`; check with `sudo rpi-eeprom-update`.
   /boot/firmware/config.txt or reboot without the user asking - it also affects the screen and fan.
+- Power by voice (`gene_power.py`, 2026-12-13, asked "upgrade yourself to be able to turn off the Pi"): "turn off the Pi" /
+  "shut yourself down" / "power off" / "reboot the Pi" / "restart yourself" -> Gene ASKS first; only a yes within 30 s
+  (`gene_power.confirm`, checked right after a phrase is heard) runs `sudo -n systemctl poweroff` / `reboot` (sleepy eyes,
+  goodbye said first); anything else cancels ("Yeah, good night." / "yes, bye" / "yep, turn it off" count as yes since 2026-12-24). "How do I turn off the Pi?" is answered. Checked after the upgrade request,
+  before SSH. Back on: the Pi 5's power button or replugging. Test: `./venv/bin/python gene_power.py` (switches nothing).
 - SSH: enabled on 2026-10-05 (asked by voice): `sudo systemctl enable --now ssh` (port 22, password + key login,
   sshd config untouched). Log in with `ssh bennjo@<pi-ip>` or `ssh bennjo@GodPi.local` (avahi). "How do I / what's the
   command to SSH into you?" (any "SSH" after the upgrade check) is answered directly (`ssh_answer`, live IP, said exactly).
-- Web search (`gene_web.py`): a result that is a search engine's bot check ("unusual traffic", captcha - `BLOCKED`) is dropped and the
+- Wi-Fi by voice (2026-12-14, asked "upgrade yourself to see what Wi-Fi SSID you're on"): "what Wi-Fi are you on?" /
+  "what's your SSID?" / "which network are you on?" / "are you on the hotspot?" (`WIFI_ASK`, checked right after SSH) is
+  answered exactly (`wifi_answer`: SSID from `iw dev <wlan> link`, signal in words, IP); the status line says the SSID too
+  (`wifi_status`). That day the Pi was on "<your home Wi-Fi>" at <pi-ip> (the address changes with the network).
+- Switching Wi-Fi by voice (`gene_wifi.py`, 2026-12-14, asked "switch Wi-Fi networks and then ask me for the password"):
+  "switch Wi-Fi networks" / "connect to the <another Wi-Fi> Wi-Fi" / "switch to my hotspot" (`gene_wifi.wants`, checked right before
+  WIFI_ASK) -> asks which one (naming nearby SSIDs) unless named; a saved or open network is joined at once, else he asks for
+  the password (spoken or spelled: "capital P a s s one two..." -> `candidates`). The password answer is NEVER logged, put in
+  history or memory (gene_client checks `gene_wifi.pending()` before logging what it heard). `sudo -n nmcli`; a failed try
+  deletes its new profile, goes back to the old network, spells out what he heard and asks again (3 tries); "cancel" stops.
+  Test: `./venv/bin/python gene_wifi.py` (switches nothing). The web panel's IP changes with the network.
+- Web search (`gene_web.py`, since 2026-12-19 nightly review): Claude's server-side web search FIRST (`_claude_search`:
+  claude-sonnet-5-5, `web_search_20250305`, max 2 searches, ~4-6 s; gets what was heard + Gene's last reply, so "Yes." after
+  "want me to search that?" works). The scrapers were all blocked from the Pi (DDG anomaly page, Brave 429, Bing first-word
+  junk) and are only the fallback now (`_scrape`; `GENE_WEB_CLAUDE=0` forces them). The dynamic-filtering
+  `web_search_20260209` took 8-14 s (code execution) - too slow to talk. a result that is a search engine's bot check ("unusual traffic", captcha - `BLOCKED`) is dropped and the
   next engine tried; "what was X again?" / "you said" (`BACK_REF`) is about the chat, so it never starts a who/what search.
 - Memory: a fact listed twice in one consolidation is stored once, and a summary nearly the same as an old one replaces it.
 - `gene_cameras.py`: Gene's eye cameras (since 2026-10-06, asked by voice): two OV5647 ribbon cameras on CAM/DISP 0 (= his
@@ -241,7 +285,15 @@ nightly self-review. You have full shell access on this Pi. Work in `~/gene`.
   - Mouth: `Mouth._play` writes `state/mouth.json` {"t" (start, epoch s), "ms", "text", "visemes"} for each clip (the Mouth
     queue items are (path, seconds, style, (text, visemes) or None)). The page animates a jaw from it with the head sim's
     VIS_OPEN table x 0.53. The page's jaw slider writes `state/jaw.json` {"deg" 0-30, "t"}: the target for the jaw servos
-    once they're fitted (nothing drives servos yet - a jaw driver should follow mouth.json visemes, else jaw.json).
+    now driven by `gene_jaw.py` (user unit `gene-jaw`, log `state/jaw.log`, status `state/jaw_status.json`): it follows
+    mouth.json with the head sim's mouth model (sim/head_sim.html targetAt/shapeAt): VIS_OPEN, smoothstep between
+    sound centres, x 0.53, x 1.6 on "!" sentences, shaped by the TTS loudness envelope (mouth.json "env", 10 ms) and
+    "shout" spans, 30 deg cap, 40 ms lead, 100 Hz; else jaw.json while fresh (< 2 s), else closed. (The web panel's
+    jaw still draws the plain VIS_OPEN x 0.53 steps.)
+    Start-up (2026-12-19, asked by voice: jaw in sync with "Gene is online."): `Mouth.get_ready` waits up to JAW_WAIT (10 s)
+    for state/jaw_status.json to say ok (only if /dev/dynamixel exists) and plays 0.3 s of silence to open the speaker,
+    then he says the online line (or the upgrade announcement) - before, the first clip could start before the jaw or
+    the speaker was ready.
   - Upgrades: `upgrade.py` runs Claude Code with stream-json in/out (`--replay-user-messages`), writes every step to
     `state/upgrade_live.jsonl` (start/stage/text/tool/output/you/result/stopped/late/end), passes messages typed in the panel
     (`state/upgrade_inbox/*.json`) to Claude while it works (stdin closes once every message sent has been replayed and a
@@ -285,11 +337,84 @@ nightly self-review. You have full shell access on this Pi. Work in `~/gene`.
   `ollama ps` shows 100% CPU, STT ~1.8 s). A reboot fixed it. If replies get slow, check `ollama ps` first.
 - Camera detections (`gene_cameras.py`, run on the Pi) go with the context lines before the words: `(camera: person, cup)`.
 
+- Looking on his own (2026-12-12): Claude replies `[look]` alone when answering needs eyes; gene_client takes a
+  frame (camera_look) and asks again with the picture, one look per question. The Jetson's 3B model never uses the
+  tag, so when it is the answering brain gene_brain.needs_look() asks it a quick yes/no first (~0.15 s). The phrase
+  list in gene_vision.wanted() still forces a look either way. Gene's log: state/gene_client.log.
+
+## Brains and speed (calibrated 2026-12-12)
+
+- **Semi-canned lines (2026-12-13, `gene_canned.py`):** Claude writes a bank of short lines in Gene's voice per scenario
+  (ack_question / ack_statement / ack_exclaim / huh / greeting / thanks / goodbye) into `state/canned.json`, all
+  pre-synthesised in `state/canned_audio/` (instant playback, jaw visemes kept). A background thread rewrites the
+  bank when older than 3 days (`python gene_canned.py --force` does it now). Mouth.say_canned plays them.
+  **2026-12-24: the user said the canned responses suck** (an ack played on nearly every turn and rarely fit: "how is
+  it going" got "Oh, easy,"). So acks are off (ACK_WAIT = 0), and Claude answers a bare hi / thanks / bye; the canned
+  ones play only when Claude is unreachable. "huh" stays (>= HUH_VOICE of voice but no words). Do not turn acks back on.
+- **Understanding (2026-12-13, asked "upgrade yourself to understand what I'm telling you" after "can you see clawed code
+  now?" got a camera answer):** `gene_client.fix_terms` maps STT sound-alikes of Gene's own words ("clawed/clog/cloud code" ->
+  Claude Code, "your/the pie" -> Pi) on every transcript; the status line says whether Claude Code is logged in and how
+  the last upgrade went (`claude_code_status`, from state/upgrades.jsonl); gene_brain.VOICE says "see X" about a program
+  isn't a camera look.
+- **Upgrade safety (fixed 2026-12-13):** upgrade.py's health check now also reads state/gene_client.log (gene.service
+  logs there, not to the journal - the journal-only check failed every upgrade), last-good is re-tagged to the
+  running version at the start of each upgrade, and a failed upgrade rolls back only to the commit from just before
+  it. Before this fix a rollback reset ~/gene to 2026-10-16 (recovered from the reflog).
+
+- **Two tiers (2026-12-13, asked: fast model for the conversation, slow model for thinking in depth):** every turn
+  goes to `GENE_CLAUDE_FAST` (default claude-sonnet-5-5, thinking `between_tools` = off, effort low; ~0.3 s to the
+  first word). For a question that needs real thought it says one short line and tags `[think]` (THINK_LINE in
+  gene_brain); gene_client then asks Opus 5.5 at `GENE_CLAUDE_DEEP_EFFORT` (high) with deep=True while that line
+  plays (~3 s to its first word), up to DEEP_SENTENCES (6). Both go in the history as one reply. Background
+  memory/graph stays on MODEL/EFFORT. `GENE_CLAUDE_FAST=` (empty) puts chat back on Opus. Backups `*.bak_tiers`.
+  Brain order is claude only and STT is the Pi only (gene.service.d/brain.conf, stt.conf).
+
+- Order: **Claude first** (Opus 5.5, effort low; measured ~0.7 s to the first word in the running service, 0.95 s
+  to the first sentence), the **Jetson** as the offline backup (`~/.config/systemd/user/gene.service.d/brain.conf`).
+  Sonnet 5.5 with thinking off measured ~0.4 s and Haiku 5.5 ~0.33 s, if speed ever matters more than Opus quality.
+- Network drops (fixed 2026-12-24, asked by voice to fix the log errors): Claude's "Connection error"s came after a boot
+  (Wi-Fi not up yet) and during Wi-Fi switches. `gene_brain.warm` waits up to 60 s for api.anthropic.com first; after a
+  connection error a thread probes the API host every 2 s (`_watch_net`) and un-skips Claude as soon as it answers, so
+  the outage isn't a blind 30 s; one outage is logged once. Memory consolidation / graph linking wait while no brain is
+  up (`gene_brain.any_up`) instead of failing every 5 s. All state-file temp names are per process + thread (the
+  eyes.json race fixed earlier that day also existed for memory, history, graph, timers, volume, canned).
+- Claude's system prompt is cached for **1 hour** (gene_brain._claude_args): with the default 5 minutes, the first
+  reply after a quiet spell paid a cold prompt (2-6 s).
+- Jetson model `gene` is now **Qwen3-4B-Instruct-2507** (q4_K_M; `~/gene-brain/Modelfile`, Llama 3.2 kept as
+  `gene-llama3` / `Modelfile.llama-20261212`): 0.16-0.25 s first word, 19 tok/s, warmer replies, and the look
+  check scores 24/24 on it. The Jetson holds one ~4B chat model next to Parakeet (~4.5 GB free): Gemma 4 E4B
+  (6.6 GB) and Nemotron 3.5 Bolt E4B (7.9 GB, smallest 4-bit GGUF ~4.8 GB) don't fit.
+- gene_brain.warm_jetson() fills the Jetson's prompt cache at start-up (a cold one cost 8.6 s on the first reply).
+- A reply that is only [look] while a picture is already attached gets a spoken fallback instead of silence.
+- Turn budget, warm: end of speech 0.5 s + STT 0.47 s + brain + first sentence + TTS (~12 % of the audio length,
+  0.1-0.6 s) + pw-play ~0.05 s. Ideas for more speed and naturalness: ~/Desktop/Gene 1.0/docs/NATURAL_GENE.md (PC).
+
 ## Hardware still to come (from the head design notes on ~/Desktop/Gene Robot)
 
-- Jaw: twin DYNAMIXEL XL330-M288-T via a U2D2 (`/dev/dynamixel` once plugged in), one servo reversed.
-  Speaking range 0-30 deg, hard limit 33 deg with the neck fitted. Talking opening 53 % of full visemes.
-- Eyes: two 2.1" round 480x480 displays on micro-HDMI (gene_eyes.py already draws one eye per monitor; today
+- Jaw (servos wired and running on the bench 2026-12-12; not yet in the head): twin DYNAMIXEL XL330-M288-T on a U2D2,
+  `/dev/dynamixel` (udev rule `/etc/udev/rules.d/99-gene-dynamixel.rules`, also sets FTDI latency 1 ms). **ID 1 = Drive
+  Mode reverse, ID 2 = normal, both 57600** - the same goal moves the mirrored pair together (one Sync Write). Both
+  shipped as ID 1: two servos with one ID answer at once and the replies look 'corrupted' - give IDs one servo at a time
+  (each needs its own 5 V; the U2D2 lead carries DATA + GND only). Power: own 5 V rail (buck), NEVER the Pi's 5 V header
+  (a servo there browned the Pi out and emptied bootfs cmdline.txt). 3.7-6.0 V only (one servo once saw 12.8 V and
+  flagged Input Voltage Error). Current-based position mode, 500 mA cap, full speed. Speaking range 0-30 deg, hard
+  limit 33 deg. Closed position / open direction are GENE_JAW_ZERO / GENE_JAW_SIGN in gene-jaw.service - set them once
+  the jaw is in the head.
+- Eyes now (2026-12-12): two Waveshare 1.75" AMOLED ESP32-S3 boards on USB (right ...A8:E0, left ...92:78, side saved on
+  each board; swapped 2026-12-19, asked by voice: "close your right eye" closed Gene's LEFT eye - the saved sides were
+  the wrong way round. Re-saved with `gene_eyes_amoled.py --set-side` while gene-eyes was stopped, and eye_tilt.json's
+  left/right values swapped so each screen kept its tuned turn), driven by gene_eyes_amoled.py with ONE blink/glance clock so both blink together; gene-eyes always uses it
+  (drop-in ~/.config/systemd/user/gene-eyes.service.d/amoled.conf).
+  Gene can see these boards (2026-12-13, asked "upgrade yourself so that you can see your eye screens"; the screens check
+  and status line still looked at HDMI and said "neither connected"): gene_eyes_amoled.py writes the sides of the boards
+  that answered to `$XDG_RUNTIME_DIR/gene-eye-boards.json` every 3 s; `gene_eyes.eye_boards()` reads it (+ Espressif ports
+  in /dev/serial/by-id) and `screens_status` / `screens_answer` use it ahead of HDMI ("can you see your eye screens?").
+  What they're DOING (2026-12-14, asked "upgrade yourself to be able to see what your eye screens are doing"): the driver
+  also writes what it last told each board to draw (`showing`: emote, closed, as, pct, tilt; + `hidden`, last `blink`,
+  any board `status`) to that file; "what are your eye screens doing/showing?" / "what face are you making?" / "what's on
+  your screens?" (`gene_eyes.doing_wanted`, checked before the screens check) is answered exactly (`doing_answer`), and the
+  status line says `your eye screens are showing the happy face, left eye closed` (`doing_status`). HDMI eyes: from Mood.
+- Eyes (older plan): two 2.1" round 480x480 displays on micro-HDMI (gene_eyes.py already draws one eye per monitor; today
   the only monitor is the 3.5" 640x480 PocketTerm screen); the two cameras on CAM/DISP 0 (left) and 1 (right) are
   connected and used since 2026-10-06 (`gene_cameras.py`; camera 0 = right eye, 1 = left - see above).
 - Speakers will move to two MAX98357A I2S amps (`setup_head.sh`); today audio is the USB speaker bar.
@@ -313,3 +438,13 @@ nightly self-review. You have full shell access on this Pi. Work in `~/gene`.
 4. Finish with ONE short sentence, in plain spoken English, that Gene will say out loud about what
    he upgraded (e.g. "I can now hear you over background music."). Prefix it with `ANNOUNCE: `.
 5. Don't delete Gene's voice, logs history, or the Desktop design folder. Don't touch other users' files.
+
+## Tools (2026-12-19) and self-leveling eyes
+- **Gene's AI picks his actions with tools.** `gene_tools.py` defines Anthropic tools (volume, music, sound_bite, timer, memory, web_search, eyes, files, usb, gpio, wifi, power, mode, upgrade_self); `gene_brain._claude_stream` runs the tool loop (up to TOOL_ROUNDS, prompt in TOOLS_LINE) on the fast chat tier only. Most tools take a plain `command` and reuse the module's own `wants()` parser + `act()`, so results stay exact. Songs/sound bites go in `Toolbox.after` and start once he stops talking. When Claude is up (`gene_brain.claude_ready()`), gene_client skips the keyword routes (`if not ai and ...`); they are the fallback for the Jetson. Always keyword: Wi-Fi password step, power yes/no, mute/unmute, "say that again". `GENE_TOOLS=0` = keyword routes only. Backups `*.bak_tools`.
+- **Self-leveling eyes.** Eye firmware gene-eye 1.1 (`Desktop\Gene Eye\firmware source\gene_eye\level.cpp` on Joshua's PC) reads each board's QMI8658 gyro + accelerometer and turns the eye against head roll (complementary filter, gyro bias auto-tracked). Saved on each board: on/off, upright reference, sign, max. Serial: `{"selflevel":bool}` `{"levelcal":1}` `{"levelsign":±1}` `{"levelmax":deg}` `{"levelq":1}`; status lines carry `"level":{roll,corr,...}`. Pi side: `gene_eyes.selflevel(on=, calibrate=)` writes state/eye_selflevel.json, gene_eyes_amoled broadcasts it; `gene_eyes.level_status()`; the `eyes` tool exposes it.
+
+## Self-regulation and thoughts (2026-12-19): gene_self.py, gene-self.service
+- Own unit, so it keeps watching when gene.service is down. Every 60 s: vitals (temp, throttling, memory, disk, load, each Gene service, eye boards, cameras, mics, Wi-Fi, internet, `NAME error:` lines in gene_client.log) → state/self.json; `concerns` go into the status line (`gene_self.concerns_line()`). Heals by itself: restarts a down service (max 3/hour each, then says so once), clears music/sound caches over 90% disk. gene.service crashes stay with gene-repair.service; code is never edited here. Log: state/self.log.
+- Thoughts: gene_cameras.Seer writes $XDG_RUNTIME_DIR/gene-seen.json. Someone arriving after 5 min away, 12+ min quiet with someone in view, or every 20 min a check-in → Claude thinks as Gene (his personality prompt + a camera picture) and returns say/face/agenda_add/agenda_done/upgrade_idea. Speech goes through state/announce.txt; gene_client's announcer waits until he's quiet and no exchange is running, then the next turn gets "(you said this out loud on your own ...)". Never within 60 s of an exchange, no empty-room talk, gaps GAP_ANY/GAP. Upgrade ideas only go on the agenda (he suggests, then upgrade_self if agreed).
+- Agenda: state/agenda.json, `agenda` tool. New tools: self_check, self_repair, read_log, agenda. The deep [think] tier has tools too.
+- Test: `./venv/bin/python gene_self.py check` / `gene_self.py think arrival` (dry run, nothing spoken, but agenda changes are kept).

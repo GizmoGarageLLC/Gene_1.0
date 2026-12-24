@@ -25,7 +25,8 @@ Run:  ~/gene/venv/bin/python ~/gene/gene_client.py
 import json, os, queue, re, subprocess, sys, tempfile, threading, time, urllib.request, uuid
 import numpy as np
 import gene_tts, gene_web, gene_gpio, gene_clock, gene_memory, gene_eyes, gene_sounds, gene_files, gene_usb, gene_volume, gene_music
-import gene_cameras, gene_vad, gene_vision, gene_brain
+import gene_cameras, gene_vad, gene_vision, gene_brain, gene_halloween, gene_riddles, gene_canned, gene_power, gene_wifi
+import gene_tools, gene_self
 
 STT_URL = os.environ.get("GENE_STT", "http://127.0.0.1:8081/inference")   # Parakeet on this Pi (stt/, gene-stt.service)
 # since 2026-10-08 (asked: "as fast as possible") STT goes to whisper.cpp on the Jetson GPU first (~0.3 s vs ~0.85 s
@@ -42,7 +43,12 @@ MIN_SPEECH = 0.25           # s; shorter blips are ignored
 MAX_PHRASE = 20             # s; a "phrase" this long is cut, and the noise floor re-measured from its quietest part: a
                             # hissy new mic (the C-Media dongle, 2026-10-07, ~0.09 RMS of noise) is "loud" all the time
                             # from the start, so the floor never got a quiet frame to learn from and no phrase ever ended
+LOOK_HINT = re.compile(r"\b(?:this|that|these|those|here|see|seeing|look|looking|watch|show|showing|hold|holding|wear|wearing|point|pointing|colou?r|colou?rs|read|count|many|front|picture|photo|camera|cameras|who)\b", re.I)  # cheap pre-gate for the Jetson look-check
 MAX_SENTENCES = 3
+TOOLS_ON = os.environ.get("GENE_TOOLS", "1") != "0"   # Claude picks Gene's actions with tools (gene_tools); 0 = keyword routes only
+ACK_WAIT = 0                 # s before a pre-recorded "Hmm," fills a slow reply; 0 = off (2026-12-24: they never fit what was said)
+HUH_VOICE = 0.8             # s of clear voice with no words caught -> a pre-recorded "Huh?"
+DEEP_SENTENCES = 6          # the [think] answer (Opus, thought through) may run a little longer
 PLAY_SLACK = 8              # s past a clip's length before a stuck pw-play is killed
 HISTORY_MAX = 16            # exchanges kept as context; trimmed to HISTORY_KEEP in one go, so the Jetson
 HISTORY_KEEP = 6            # can reuse its cached prompt between turns instead of reprocessing it every time
@@ -52,9 +58,26 @@ def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
+EARS_STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state", "ears.json")
+EARS_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gene_mic_source.py")
+
+
+def ears_ready():
+    """The eye-mic bridge (gene_ears.py) is up and serving a live source (the eyes, or a USB mic it fell
+    back to). When it is, Gene records it through gene_mic_source.py instead of the PipeWire default."""
+    try:
+        with open(EARS_STATE) as f:
+            d = json.load(f)
+        return bool(d.get("live")) and time.time() - d.get("t", 0) < 3
+    except Exception:
+        return False
+
+
 def mic_present():
     """True when PipeWire's default source is a real input. With no mic plugged in it falls back to a
     speaker's monitor, and Gene would be listening to his own voice."""
+    if ears_ready():
+        return True
     out = subprocess.run(["wpctl", "inspect", "@DEFAULT_AUDIO_SOURCE@"], capture_output=True, text=True).stdout
     return 'media.class = "Audio/Source"' in out
 
@@ -115,8 +138,11 @@ class Mic:
             if self.on_found:
                 self.on_found()
         set_mic_mute(False)
-        self.p = subprocess.Popen(["pw-cat", "--record", "--raw", "--rate", str(SR), "--channels", "1",
-                                   "--format", "s16", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if ears_ready():
+            cmd = [sys.executable, EARS_SRC]            # eye mics (mixed), USB mic as its own fallback
+        else:
+            cmd = ["pw-cat", "--record", "--raw", "--rate", str(SR), "--channels", "1", "--format", "s16", "-"]
+        self.p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     def frames(self):
         """Survives the mic dropping out (USB blips, unplugging): waits for it and reconnects, rather than
@@ -221,7 +247,20 @@ def stt(pcm):
         r = urllib.request.Request(STT_URL, body, {"Content-Type": f"multipart/form-data; boundary={b}"})
         text = json.load(urllib.request.urlopen(r, timeout=20))["text"].strip()
     # whisper's non-speech tags: [BLANK_AUDIO], (wind blowing), *coughs* ...
-    return re.sub(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*", "", text).strip()
+    return fix_terms(re.sub(r"\[[^\]]*\]|\([^)]*\)|\*[^*]*\*", "", text).strip())
+
+
+# Words of Gene's own world that STT keeps mishearing (2026-12-13, asked "upgrade yourself to understand what I'm
+# telling you" after "can you see clawed code now?" / "clog code inside of your pie" were answered as camera questions).
+TERMS = [(re.compile(r"\b(?:claude|clawed|clawd|claud|clod|clog|clogged|cloud|clot|claws?)[\s-]+code\b", re.I), "Claude Code"),
+         (re.compile(r"\b(your|the|this|my)\s+(?:pie|pye)\b(?!\s+(?:chart|crust|recipe|dish))", re.I), r"\1 Pi"),
+         (re.compile(r"\braspberry\s+(?:pie|pye)\b", re.I), "Raspberry Pi")]
+
+
+def fix_terms(text):
+    for pat, rep in TERMS:
+        text = pat.sub(rep, text)
+    return text
 
 
 # the model sometimes echoes its context lines, "(memory: ...)", or adds stage directions, "(pauses)"
@@ -260,12 +299,12 @@ SLANG = re.compile(r"\b(?:bro|dude|homie)\b|,\s*man\b", re.I)
 SLANG_WORDS = ("bro", "Bro", "dude", "Dude", "man", "Man", "homie", "Homie")
 
 
-def chat_sentences(messages, on_eyes=None, images=None):
+def chat_sentences(messages, on_eyes=None, images=None, deep=False, tools=None):
     """Streams Gene's reply (gene_brain: Claude, else the Jetson) and yields whole sentences as they complete. Face
     tags go to on_eyes(name) as soon as they arrive (before the first sentence is spoken) and are taken out of the
     words. images: PNG camera frames for Claude to look at."""
     buf = ""
-    for piece in gene_brain.stream(messages, images):
+    for piece in gene_brain.stream(messages, images, deep=deep, tools=tools):
         buf += piece
         buf = ECHO.sub("", buf)
         for m in EYE_TAG.finditer(buf):
@@ -347,18 +386,25 @@ class Mouth:
         with self.lock:     # timers and the announcer speak from their own threads
             r = gene_tts.speak(text)
             f = tempfile.NamedTemporaryFile(suffix=".wav", delete=False); f.write(r["audio"]); f.close()
-            self.q.put((f.name, r["ms"] / 1000, style, (text, r["visemes"])))
+            self.q.put((f.name, r["ms"] / 1000, style, (text, r["visemes"], r.get("env"), r.get("shout")), False))
 
-    def play(self, path, seconds):
-        """Queues a wav file (deleted after playing) after whatever Gene is saying."""
-        self.q.put((path, seconds, None, None))
+    def say_canned(self, entry, style=None):
+        """A pre-recorded line from gene_canned (no TTS wait; the jaw still follows it), else synthesised now."""
+        if entry.get("wav") and os.path.exists(entry["wav"]):
+            self.q.put((entry["wav"], entry["ms"] / 1000, style, (entry["text"], entry["visemes"]), True))
+        else:
+            self.say(entry["text"], style)
+
+    def play(self, path, seconds, style=None, keep=False):
+        """Queues a wav file (deleted after playing, unless keep) after whatever Gene is saying."""
+        self.q.put((path, seconds, style, None, keep))
 
     def busy(self):
         return self.q.unfinished_tasks > 0 or self.lock.locked()
 
     def _play(self):
         while True:
-            path, dur, style, words = self.q.get()
+            path, dur, style, words, keep = self.q.get()
             self.mic.muted_until = time.time() + dur + 0.6          # covers playback + room echo
             gene_music.player.hold(dur + 1.0)                       # a song pauses while he talks
             try:
@@ -367,7 +413,11 @@ class Mouth:
                 log("volume error:", e)
             try:    # what the mouth does and when, for the web panel's mouth (and the jaw servos, once fitted)
                 write_json(MOUTH, {"t": time.time(), "ms": round(dur * 1000), "text": words[0] if words else None,
-                                   "visemes": words[1] if words else None})
+                                   "visemes": words[1] if words else None,
+                                   # loudness every 10 ms (0-255) and the yelled spans: gene_jaw opens with the
+                                   # voice and wider on "!" sentences, as the head sim does
+                                   "env": words[2] if words and len(words) > 2 else None,
+                                   "shout": words[3] if words and len(words) > 3 else None})
             except Exception as e:
                 log("mouth file error:", e)
             try:    # a playback that never starts (the sink grabbed by something else) must not leave Gene deaf
@@ -375,11 +425,41 @@ class Mouth:
             except subprocess.TimeoutExpired:
                 log(f"playback stuck for {dur + PLAY_SLACK:.0f} s - skipped")
             self.mic.muted_until = time.time() + 0.4
-            os.unlink(path)
+            if not keep:
+                os.unlink(path)
             self.q.task_done()
 
     def wait(self):
         self.q.join()
+
+    def get_ready(self):
+        """Before his first words ("Gene is online."): at start-up the jaw service may still be finding its servos and
+        the first pw-play opens the speaker late, so the jaw used to move before (or without) the voice. Waits up to
+        JAW_WAIT for gene_jaw to report its servos, then plays a moment of silence to open the speaker."""
+        if os.path.exists(os.environ.get("GENE_JAW_PORT", "/dev/dynamixel")):
+            end = time.time() + JAW_WAIT
+            while True:
+                try:
+                    with open(JAW_STATUS) as f:
+                        s = json.load(f)
+                except Exception:
+                    s = None
+                if s and s.get("ok") and time.time() - s.get("t", 0) < 8:
+                    break
+                if time.time() > end:
+                    log(f"jaw not ready after {JAW_WAIT} s - speaking anyway"); break
+                time.sleep(0.25)
+        try:
+            n = int(0.3 * 22050)
+            with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+                f.write(b"RIFF" + (36 + 2 * n).to_bytes(4, "little") + b"WAVEfmt " + (16).to_bytes(4, "little") +
+                        (1).to_bytes(2, "little") + (1).to_bytes(2, "little") + (22050).to_bytes(4, "little") +
+                        (44100).to_bytes(4, "little") + (2).to_bytes(2, "little") + (16).to_bytes(2, "little") +
+                        b"data" + (2 * n).to_bytes(4, "little") + bytes(2 * n))
+                f.flush()
+                subprocess.run(["pw-play", f.name], timeout=5)
+        except Exception as e:
+            log("speaker warm-up error:", e)
 
 
 UPGRADE_ASK = re.compile(r"\b(upgrade|improve|fix|update|reprogram)\s+(yourself|your\s+(code|software|brain))", re.I)
@@ -388,6 +468,10 @@ UPGRADE_PAST = re.compile(r"\b(?:where|when|how|why|what)\s+(?:did|have|had)\s+y
                           r"(?:upgrade|improve|fix|update|reprogram)", re.I)
 # "how do I SSH into you?" / "what's the command to SSH into you?": the login, said exactly (SSH enabled 2026-10-05)
 SSH_ASK = re.compile(r"\b(?:ssh|s\.?\s?s\.?\s?h)\b", re.I)
+# "what Wi-Fi are you on?" / "what's your SSID?" / "are you on the hotspot?": the real network, said exactly (2026-12-14)
+WIFI_ASK = re.compile(r"\bssid\b|\b(?:what|which|whats|what's|name\s+of)(?:\W+\w+){0,2}\W+(?:wi-?\s?fi|wireless\s+network|hotspot)\b|"
+                      r"\b(?:are\s+you|you're|you\s+are)\s+(?:on|using|connected\s+to)\s+(?:the\s+|my\s+|a\s+)?(?:wi-?\s?fi|hotspot)\b|"
+                      r"\b(?:what|which)\s+(?:wi-?\s?fi\s+|wireless\s+)?network\s+(?:are\s+you|you're)\b", re.I)
 
 
 # "say that again" / "what did you say?": his last reply, said again exactly (the model would answer something new)
@@ -480,12 +564,95 @@ def status_line():
     except Exception:
         pass
     try:
+        if doing := gene_eyes.doing_status():
+            parts.append(doing)
+    except Exception:
+        pass
+    try:
         parts.append(gene_eyes.tilt_status())
+    except Exception:
+        pass
+    if wifi := wifi_status():
+        parts.append(wifi)
+    if cc := claude_code_status():
+        parts.append(cc)
+    if gene_halloween.on():
+        parts.append("Halloween mode on: you scare people walking past with scary eyes and a lion growl and roar")
+    if gene_riddles.on():
+        parts.append("riddle mode on")
+    try:
+        if worry := gene_self.concerns_line():
+            parts.append(worry)
     except Exception:
         pass
     if gene_music.player.playing():
         parts.append(f"playing the song {gene_music.player.title} from YouTube")
     return "(status: " + "; ".join(parts) + ")"
+
+
+def claude_code_status():
+    """Claude Code on this Pi (what upgrades him) and how his last upgrade went, from state/upgrades.jsonl, so "can you
+    see Claude Code now?" / "did the upgrade work?" get a real answer, not a camera one."""
+    try:
+        runs = [json.loads(l) for l in open(os.path.join(HERE, "state", "upgrades.jsonl")) if '"ran_claude": true' in l]
+    except (OSError, ValueError):
+        return ""
+    if not runs:
+        return ""
+    e = runs[-1]
+    out = re.search(r"Failed to authenticate|OAuth session expired|not logged in|Please run /login", e.get("claude_said", ""), re.I)
+    when = e.get("time", "")[11:16]
+    r = e.get("result", "")
+    if m := re.match(r"rolled back (\w+)", r):     # put back by hand afterwards (the 2026-12-13 eye screens one was)
+        back = subprocess.run(["git", "-C", HERE, "merge-base", "--is-ancestor", m.group(1), "HEAD"]).returncode == 0
+        r = "ok" if back else r
+    how = ("worked" if r == "ok" else "didn't work, so it was undone" if r.startswith("rolled back") else
+           "nothing was changed" if r == "no changes" else r or "done")
+    return ("Claude Code - the coding assistant on your Pi that does your upgrades, a program, NOT something your cameras "
+            "see - is " + ("LOGGED OUT, so upgrades can't run until Joshua logs it back in" if out else "logged in and working")
+            + f"; your last upgrade at {when} ({e.get('request', '')[:80]!r}): {how}")
+
+
+def wifi_now():
+    """(ssid, signal dBm or None) of the Wi-Fi this Pi is connected to, or None if it isn't on Wi-Fi."""
+    for dev in sorted(os.listdir("/sys/class/net")):
+        if not os.path.isdir(f"/sys/class/net/{dev}/wireless"):
+            continue
+        out = subprocess.run(["/usr/sbin/iw", "dev", dev, "link"], capture_output=True, text=True, timeout=2).stdout
+        if m := re.search(r"^\s*SSID: (.+)$", out, re.M):
+            sig = re.search(r"signal: (-?\d+) dBm", out)
+            return m.group(1).strip(), int(sig.group(1)) if sig else None
+    return None
+
+
+def _signal_words(dbm):
+    return ("" if dbm is None else "a strong signal" if dbm >= -60 else "a good signal" if dbm >= -70
+            else "a weak signal" if dbm >= -80 else "a very weak signal")
+
+
+def wifi_status():
+    try:
+        w = wifi_now()
+    except Exception:
+        return ""
+    if not w:
+        return "not connected to any Wi-Fi"
+    sig = _signal_words(w[1])
+    return f"on the Wi-Fi network (SSID) {w[0]!r}" + (f", {sig}" if sig else "")
+
+
+def wifi_answer():
+    """The SSID he's on, its signal and his address (said exactly: the name must be right)."""
+    try:
+        w = wifi_now()
+    except Exception:
+        w = None
+    if not w:
+        return "I'm not connected to any Wi-Fi right now."
+    ips = [a for a in subprocess.run(["hostname", "-I"], capture_output=True, text=True).stdout.split() if "." in a]
+    sig = _signal_words(w[1])
+    return (f"I'm on the Wi-Fi network {w[0]}" + (f", with {sig}" if sig else "")
+            + (f", and my address is {ips[0].replace('.', ' dot ')}." if ips else "."))
 
 
 def ssh_answer():
@@ -515,11 +682,13 @@ MUTED_MAX_PHRASE = 5        # s; longer phrases while muted aren't sent to STT (
 HERE = os.path.dirname(os.path.abspath(__file__))
 ANNOUNCE = os.path.join(HERE, "state", "announce.txt")
 MOUTH = os.path.join(HERE, "state", "mouth.json")          # the clip playing now: start time, length, words, visemes
+JAW_STATUS = os.path.join(HERE, "state", "jaw_status.json")    # gene_jaw.py: servos found ("ok") + when
+JAW_WAIT = 10               # s at start-up to wait for the jaw before "Gene is online."
 WEB_SAY = os.path.join(HERE, "state", "teleop_say")        # lines typed in the web panel (gene_teleop.py) for Gene to say
 
 
 def write_json(path, d):
-    tmp = f"{path}.{os.getpid()}.tmp"
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w") as f:
         json.dump(d, f)
     os.replace(tmp, path)
@@ -533,14 +702,19 @@ def start_upgrade(heard):
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def announcer(mouth):
-    """Speaks whatever upgrade.py leaves in state/announce.txt, when Gene isn't mid-reply."""
+SAID_ALONE = []     # (time, text) Gene said on his own (gene_self thoughts, upgrade news): the next turn knows
+
+
+def announcer(mouth, busy=lambda: False):
+    """Speaks whatever upgrade.py or gene_self.py (his own thoughts) leave in state/announce.txt, when Gene isn't
+    mid-reply or mid-exchange."""
     while True:
         time.sleep(2)
-        if os.path.exists(ANNOUNCE) and mouth.q.empty():
+        if os.path.exists(ANNOUNCE) and mouth.q.empty() and not mouth.busy() and not busy():
             text = open(ANNOUNCE).read().strip(); os.unlink(ANNOUNCE)
             if text:
-                log("Gene (upgrade):", text); mouth.say(text)
+                log("Gene (on his own):", text); mouth.say(text); mouth.wait(); gene_eyes.settle()
+                SAID_ALONE.append((time.time(), text))
 
 
 SEER = None     # gene_cameras.Seer, started in main()
@@ -577,13 +751,23 @@ def main():
     mic._open()
     memory = gene_memory.Memory()
     history = memory.load_history()         # picks up the thread after a restart (e.g. an upgrade)
+    gene_canned.keep_fresh()                # pre-recorded quick lines, rewritten by Claude when stale
+
+    def warm_jetson_loop():       # the Jetson may boot after this Pi: keep trying until its prompt cache is filled
+        if "jetson" not in gene_brain.ORDER:
+            return
+        while not gene_brain.warm_jetson(history[-2 * HISTORY_KEEP:]):
+            time.sleep(30)
+    threading.Thread(target=warm_jetson_loop, daemon=True).start()
     timers = gene_clock.Timers(mouth.say)
     topic = gene_web.Topic()    # what we're talking about, so "check the web" / "look it up" knows what to search
     gene_eyes.show("neutral")
+    mouth.get_ready()           # the jaw found and the speaker open, so the jaw moves with his first words
     if not os.path.exists(ANNOUNCE):
         mouth.say("Gene is online.")
     mouth.wait()
-    threading.Thread(target=announcer, args=(mouth,), daemon=True).start()
+    turn = threading.Lock()     # one exchange at a time: something heard, or a poke in the eye
+    threading.Thread(target=announcer, args=(mouth, turn.locked), daemon=True).start()
     threading.Thread(target=memory.idle_loop, args=(mouth.busy,), daemon=True).start()
 
     def reply_directly(heard, said, rephrase=True, by_sentence=False):
@@ -609,6 +793,18 @@ def main():
         if len(history) > 2 * HISTORY_MAX:
             history = history[-2 * HISTORY_KEEP:]
         memory.save_history(history)
+    def canned_reply(heard, scenario):
+        """A bare hi / thanks / bye: an instant pre-recorded line from gene_canned, kept in the chat history."""
+        nonlocal history
+        e = gene_canned.pick(scenario)
+        log(f"Gene ({scenario}, canned): {e['text']}")
+        if face := gene_eyes.show("happy"):
+            log("eyes:", face)
+        mouth.say_canned(e); mouth.wait(); gene_eyes.settle()
+        history += [{"role": "user", "content": heard}, {"role": "assistant", "content": f"[happy] {e['text']}"}]
+        if len(history) > 2 * HISTORY_MAX:
+            history = history[-2 * HISTORY_KEEP:]
+        memory.save_history(history)
     sound_played = 0        # when Gene last played a sound bite ("where did you get that from?" is then about it)
     brain_down_said = 0     # when Gene last said he can't reach the Jetson (so he doesn't repeat it every phrase)
 
@@ -618,25 +814,79 @@ def main():
             brain_down_said = time.time()
             gene_eyes.show("sad")
             mouth.say("Sorry, I can't reach my brain right now, so I can't understand you."); mouth.wait(); gene_eyes.settle()
-    def answer(heard, content, t0, max_sentences=MAX_SENTENCES, remember=True, images=None):
-        """Gene's model replies to `content` (context lines + what was said); `heard` is what goes in the history."""
+    def camera_look(heard):
+        """A real look with the eye cameras -> (context line, pictures or None). Claude gets the frame itself (~2-3 s);
+        without Claude, Moondream on the Pi describes it (~20-40 s, so a filler line is said first)."""
+        shut = gene_eyes.lids_shut()
+        if gene_brain.claude_ready() and (seen := gene_vision.pick(heard, shut)):
+            n, side, frame = seen
+            log(f"look: frame from the {side} eye goes to Claude")
+            return (f"(camera look: the picture attached is what your {side} eye sees right now - answer "
+                    f"from it, and only say what you can really see in it)"), [gene_vision.png(frame)]
+        looked = {}
+
+        def do_look():
+            try:
+                looked["line"] = gene_vision.look(heard, shut)
+            except Exception as e:
+                log("vision error:", e)
+        seer = threading.Thread(target=do_look, daemon=True); seer.start()
+        mouth.say(LOOK_FILLERS[int(time.time()) % len(LOOK_FILLERS)])
+        seer.join(gene_vision.TIMEOUT + 5); mouth.wait()
+        if look := looked.get("line"):
+            log(look)
+            return look, None
+        return "(camera look: you couldn't get a good look just now - say so, don't guess)", None
+
+    def answer(heard, content, t0, max_sentences=MAX_SENTENCES, remember=True, images=None, can_look=True,
+               deep=False, lead=()):
+        """Gene's model replies to `content` (context lines + what was said); `heard` is what goes in the history.
+        Two tiers (2026-12-13): the fast model answers; if it tags [think] (after a short line that buys a moment),
+        the deep model answers again with deep=True while that line is still playing. `lead` = what the fast model
+        already said, kept in the history in front of the deep answer."""
         nonlocal history
         messages = history + [{"role": "user", "content": content}]
-        said, face, voice = [], [], []
+        said, face, voice, want_look, looked_again, want_think = [], [], [], [], [], []
+        can_look = can_look and not images      # one look per question: a picture already here means no [look]
+        tools = None
+        if TOOLS_ON:
+            tools = gene_tools.Toolbox(mouth=mouth, timers=timers, memory=memory, heard=heard, log=log,
+                                       said=history[-1]["content"] if history and history[-1]["role"] == "assistant" else None,
+                                       start_upgrade=start_upgrade, wifi_answer=wifi_answer, ssh_answer=ssh_answer)
 
         def on_eyes(name):
+            if name == "think":     # the fast model hands this one to the deep one
+                if not deep:
+                    want_think[:] = [True]; log("Gene wants to think it over")
+                return
+            if name == "look":      # Gene decided he needs to see first (2026-12-12): say nothing, look, ask again
+                if can_look:
+                    want_look[:] = [True]; log("Gene wants to look")
+                else:
+                    looked_again[:] = [True]
+                return
             if name in gene_volume.STYLES or name == "normal":     # [loud] / [meek]: how loud he says this reply
                 voice[:] = [name]; log("voice:", name)
                 return
             if shown := gene_eyes.show(name):
                 log("eyes:", shown); face[:] = [shown]
+        ack_timer = None
+        if not deep and not images and max_sentences > 1 and ACK_WAIT:
+            def quick_ack():        # the reply is slow to start: a tiny pre-recorded "Hmm," / "Mm-hm." fills the gap
+                if not said and not want_look and not mouth.busy():
+                    e = gene_canned.pick(gene_canned.ack_for(heard)); log("ack:", e["text"]); mouth.say_canned(e)
+            ack_timer = threading.Timer(ACK_WAIT, quick_ack); ack_timer.daemon = True; ack_timer.start()
         try:
             slang = any(SLANG.search(m["content"]) for m in history[-4:] if m["role"] == "assistant")
-            for i, s in enumerate(chat_sentences(messages, on_eyes, images)):
+            for i, s in enumerate(chat_sentences(messages, on_eyes, images, deep=deep, tools=tools)):
+                if want_look:       # nothing he says before seeing counts
+                    break
                 if not (s := drop_names(s, (memory.speaker, gene_memory.DEFAULT_SPEAKER) + (SLANG_WORDS if slang else ()))):
                     continue
                 slang = slang or bool(SLANG.search(s))
                 if not said:
+                    if ack_timer:
+                        ack_timer.cancel()
                     log(f"first sentence after {time.perf_counter() - t0:.2f}s")
                 log("Gene:", s); said.append(s)
                 mouth.say(s, voice[0] if voice else gene_volume.FACE_STYLE.get(face[0] if face else ""))
@@ -644,9 +894,34 @@ def main():
                     break
         except Exception as e:
             log("LLM error:", e)
-            if not said:
+            if ack_timer:
+                ack_timer.cancel()
+            if not said and not want_look and not deep and not want_think:
                 brain_down()
+        if looked_again and not said:       # asked to look again with the picture already there: don't go silent
+            log("Gene asked to look again with a picture attached")
+            said.append("Hmm, I can't quite make it out. Can you hold it a bit closer?")
+            mouth.say(said[0])
+        if want_look and not said:
+            if camera_line():
+                line, pictures = camera_look(heard)
+            else:
+                line, pictures = "(camera look: your cameras aren't working right now - say so, don't guess)", None
+            return answer(heard, line + "\n" + content, t0, max_sentences, remember, images=pictures, can_look=False)
+        if want_think and not deep:     # the deep model starts now, while the fast line is still being spoken
+            note = (f"\n(you already said out loud: \"{' '.join(said)}\" - now give your thought-through answer)"
+                    if said else "")
+            return answer(heard, content + note, t0, DEEP_SENTENCES, remember, images=images, can_look=False,
+                          deep=True, lead=tuple(said))
+        if deep and not said and lead:  # the deep model failed: at least keep what was said
+            log("deep answer failed - keeping the fast line")
+        said = list(lead) + said
         mouth.wait(); gene_eyes.settle()        # his face goes back to neutral a few seconds after he stops talking
+        for act in (tools.after if tools else ()):     # a song or sound bite the model asked for: now that he's quiet
+            try:
+                act()
+            except Exception as e:
+                log("tool after-action error:", e)
         if said:
             # the tag stays in the history, so the model keeps seeing its replies start with one
             history += [{"role": "user", "content": heard},
@@ -657,7 +932,6 @@ def main():
             if remember:
                 memory.exchange(heard, " ".join(said))
 
-    turn = threading.Lock()     # one exchange at a time: something heard, or a poke in the eye
     muted = False               # "mute the mic": mic physically off until unmute_at (or a poke)
     unmute_at = 0.0
 
@@ -729,6 +1003,41 @@ def main():
                     memory.save_history(history)
     threading.Thread(target=web_say_watch, daemon=True).start()
 
+    def halloween_watch():
+        """Halloween mode (gene_halloween): someone walks up after nobody was in view -> scary eyes and a lion growl and
+        roar at full volume. The cameras look every LOOK_EVERY (2) s then. Not while Gene is in a conversation turn or talking."""
+        spot, looked, secs = None, 0.0, None
+        while True:
+            time.sleep(0.25)
+            if not gene_halloween.on():
+                spot, SEER.every = None, gene_cameras.DETECT_EVERY
+                continue
+            if spot is None:
+                spot, SEER.every = gene_halloween.Spotter(), gene_halloween.LOOK_EVERY
+                log("halloween mode: watching for people walking by")
+            if SEER.at == looked:
+                continue
+            looked = SEER.at
+            if not SEER.seen or not gene_cameras.fresh():
+                continue
+            shut = gene_eyes.lids_shut()
+            person = any("person" in (v or ()) for n, v in SEER.seen.items() if shut not in ("both", gene_cameras.SIDES.get(n)))
+            if not spot.update(person) or mouth.busy() or not turn.acquire(blocking=False):
+                continue
+            try:
+                clip = gene_halloween.scare_clip()
+                if secs is None:
+                    import soundfile
+                    secs = soundfile.info(clip).duration
+                log("halloween: someone walked by - scary eyes and a lion roar")
+                gene_eyes.hold("scary", gene_halloween.SCARY_FOR)
+                mouth.play(clip, secs, "max", keep=True); mouth.wait()
+            except Exception as e:
+                log("halloween error:", e)
+            finally:
+                turn.release()
+    threading.Thread(target=halloween_watch, daemon=True).start()
+
     log("listening (Ctrl+C to stop)")
     for pcm in phrases(mic):
         with turn:
@@ -752,6 +1061,9 @@ def main():
                     brain_down()
                 continue
             if len(re.sub(r"\W", "", heard)) < 2:
+                if not muted and voice is not None and voice >= HUH_VOICE:   # clearly talking, but no words caught
+                    e = gene_canned.pick("huh"); log(f"no words in {voice:.1f}s of voice - Gene: {e['text']}")
+                    mouth.say_canned(e); mouth.wait()
                 continue
             if muted:
                 if UNMUTE.search(heard) and not MUTE_ASK.search(heard):
@@ -765,8 +1077,31 @@ def main():
                                                      or re.search(r"\bgene\b", heard, re.I)):
                 log(f"ignored (music playing, {len(pcm) / SR:.1f}s): {heard}")     # the song's lyrics, or talk over it
                 continue
+            if gene_wifi.pending():
+                # answering "which network?" / "what's the password?" (switch Wi-Fi by voice); a password is never
+                # logged, put in the chat history or remembered
+                secret = gene_wifi.wants_password()
+                log(f"heard ({len(pcm) / SR:.1f}s, STT {t1 - t0:.2f}s): " + ("(Wi-Fi password, hidden)" if secret else heard))
+                said, pws, ssid = gene_wifi.answer(heard)
+                if said:
+                    shown = "(the Wi-Fi password)" if secret else heard
+                    log("wifi:", said); reply_directly(shown, said, rephrase=False)
+                    if ssid:
+                        ok, said = gene_wifi.connect(ssid, pws); log("wifi switch:", "ok" if ok else "failed")
+                        reply_directly(shown, said, rephrase=False)
+                    continue
             log(f"heard ({len(pcm) / SR:.1f}s, STT {t1 - t0:.2f}s): {heard}")
             memory.hear(heard)
+            if pw := gene_power.confirm(heard):
+                # the yes (or not) to "turn off the Pi?": only a yes switches him off
+                if pw == "cancel":
+                    log("power: cancelled"); reply_directly(heard, "Okay, I'll stay on.", rephrase=False)
+                    continue
+                log(f"power {pw}: confirmed"); gene_eyes.hold("sleepy", 600)
+                reply_directly(heard, gene_power.goodbye(pw), rephrase=False)
+                if err := gene_power.do(pw):
+                    log("power error:", err); gene_eyes.settle(); reply_directly(heard, err, rephrase=False)
+                continue
             if MUTE.search(heard) and not MUTE_ASK.search(heard) and not UPGRADE_ASK.search(heard):
                 secs = min(max(gene_clock._duration(heard) or MUTE_DEFAULT, 10), MUTE_MAX)
                 log(f"mic muted for {secs:.0f} s")
@@ -784,30 +1119,66 @@ def main():
             if said := gene_sounds.source_answer(heard, time.time() - sound_played < 300):
                 log("sound source:", said); reply_directly(heard, said)
                 continue
-            if UPGRADE_ASK.search(heard) and not UPGRADE_PAST.search(heard):
+            ai = TOOLS_ON and gene_brain.claude_ready()      # Claude picks the action with tools; else keyword routes
+            if not ai and UPGRADE_ASK.search(heard) and not UPGRADE_PAST.search(heard):
                 log("upgrade requested:", heard)
                 reply_directly(heard, "Okay, I'll work on upgrading myself. It'll take a few minutes, and I'll tell you when I'm done.")
                 start_upgrade(heard)
                 continue
-            if SSH_ASK.search(heard):
+            if not ai and (pw := gene_power.wants(heard)):
+                # "turn off the Pi" / "reboot": asks first, then the next turn's yes does it (said exactly)
+                said = gene_power.ask(pw); log(f"power {pw}:", said); reply_directly(heard, said, rephrase=False)
+                continue
+            if not ai and SSH_ASK.search(heard):
                 said = ssh_answer(); log("ssh:", said); reply_directly(heard, said, rephrase=False)
                 continue
-            if tilt := gene_eyes.tilt_wanted(heard):
+            if not ai and gene_wifi.wants(heard):
+                # "switch Wi-Fi networks": asks which one, then the password (next turns, above), then switches
+                said, ssid = gene_wifi.start(heard); log("wifi:", said); reply_directly(heard, said, rephrase=False)
+                if ssid:
+                    ok, said = gene_wifi.connect(ssid); log("wifi switch:", "ok" if ok else "failed")
+                    reply_directly(heard, said, rephrase=False)
+                continue
+            if not ai and WIFI_ASK.search(heard):
+                said = wifi_answer(); log("wifi:", said); reply_directly(heard, said, rephrase=False)
+                continue
+            if not ai and (hw := gene_halloween.wants(heard)):
+                # "turn on Halloween mode": scary eyes and a lion growl and roar at anyone who walks past (said exactly)
+                said = gene_halloween.answer(hw); log(f"halloween {hw}:", said)
+                if hw == "on":
+                    threading.Thread(target=gene_halloween.scare_clip, daemon=True).start()     # ready for the first one
+                    gene_eyes.show("scary")
+                reply_directly(heard, said, rephrase=False)
+                continue
+            riddle_start = False
+            if not ai and (rd := gene_riddles.wants(heard)):
+                # "riddle mode" ... "stop riddle mode": riddles every turn until told to stop
+                said = gene_riddles.answer(rd); log(f"riddle mode {rd}:", said or "on")
+                if rd == "on":
+                    riddle_start = True     # the model says so and asks the first riddle
+                else:
+                    reply_directly(heard, said, rephrase=False)
+                    continue
+            if not ai and (tilt := gene_eyes.tilt_wanted(heard)):
                 # "rotate your left eye 2 degrees clockwise" / "tilt your eyes a bit more outwards": level each eye on its
                 # screen by ear (said exactly: the numbers must be right)
                 said = gene_eyes.tilt(tilt); log(f"eye tilt {tilt}:", said); reply_directly(heard, said, rephrase=False)
                 continue
-            if gene_eyes.swap_wanted(heard):
+            if not ai and gene_eyes.swap_wanted(heard):
                 # "switch your screens left and right": the two eye screens trade places (said exactly)
                 now = gene_eyes.swap_screens()
                 said = ("Okay, I've switched my eye screens over, left to right." if now else
                         "Okay, my eye screens are back the usual way round.")
                 log("screens swapped:", now); reply_directly(heard, said, rephrase=False)
                 continue
-            if gene_eyes.screens_wanted(heard):
+            if not ai and gene_eyes.doing_wanted(heard):
+                # "what are your eye screens doing?": what the eyes driver really told each screen to draw (said exactly)
+                said = gene_eyes.doing_answer(); log("screens doing:", said); reply_directly(heard, said, rephrase=False)
+                continue
+            if not ai and gene_eyes.screens_wanted(heard):
                 said = gene_eyes.screens_answer(); log("screens:", said); reply_directly(heard, said, rephrase=False)
                 continue
-            if lids := gene_eyes.lids_wanted(heard):
+            if not ai and (lids := gene_eyes.lids_wanted(heard)):
                 # "close your left eye" / "wink your right eye" / "open your eyes": said exactly (left/right must be right)
                 verb, side = lids
                 eyes = "eyes" if side == "both" else f"{side} eye"
@@ -823,7 +1194,7 @@ def main():
                     gene_eyes.close_eyes(side, gene_eyes.WINK_FOR); said = f"There, I winked my {side} eye."
                 log(f"lids {lids}:", said); reply_directly(heard, said, rephrase=False)
                 continue
-            if music := gene_music.wants(heard, gene_music.player.playing()):
+            if not ai and (music := gene_music.wants(heard, gene_music.player.playing())):
                 # "play Get Lucky by Daft Punk" / "play some Spotify or YouTube songs" / "next song" / "stop the music"
                 log(f"music {music}")
                 p = gene_music.player
@@ -855,7 +1226,7 @@ def main():
                 log(f"playing song {title!r} ({path})")
                 p.play(path, title)
                 continue
-            if usb := gene_usb.wants(heard):
+            if not ai and (usb := gene_usb.wants(heard)):
                 # said exactly, like the file answers: names, sizes and "safe to pull out" must be right
                 log(f"USB {usb}")
                 if usb[0] == "copy" and usb[1] and gene_usb.drives():
@@ -866,14 +1237,14 @@ def main():
                     log("USB error:", e); said = "Sorry, something went wrong with the USB stick."
                 log("USB:", said); reply_directly(heard, said, rephrase=False)
                 continue
-            if said := timers.command(heard):
+            if not ai and (said := timers.command(heard)):
                 log("timers:", said); reply_directly(heard, said)
                 continue
-            if said := memory.command(heard):
+            if not ai and (said := memory.command(heard)):
                 # the model garbles forgetting ("I forget that you don't like cats"), so that is said exactly
                 log("memory:", said); reply_directly(heard, said, rephrase=not gene_memory.FORGET.search(heard))
                 continue
-            if (clip := gene_sounds.wants(heard)) is not None:
+            if not ai and (clip := gene_sounds.wants(heard)) is not None:
                 log("sound bite:", repr(clip))
                 try:
                     got = gene_sounds.get(clip)
@@ -888,7 +1259,7 @@ def main():
                 history += [{"role": "user", "content": heard}, {"role": "assistant", "content": f"[happy] Here is the {title} sound, from myinstants.com."}]
                 memory.save_history(history)
                 continue
-            if vol := gene_volume.wants(heard):
+            if not ai and (vol := gene_volume.wants(heard)):
                 # said exactly (the number must be right), and at the new volume so they hear the difference
                 try:
                     said = gene_volume.act(vol)
@@ -896,7 +1267,7 @@ def main():
                     log("volume error:", e); said = "Sorry, I couldn't change my volume right now."
                 log(f"volume {vol}:", said); reply_directly(heard, said, rephrase=False)
                 continue
-            if files := gene_files.wants(heard):
+            if not ai and (files := gene_files.wants(heard)):
                 # said exactly: the model would garble file names and counts
                 log(f"files {files}")
                 try:
@@ -905,7 +1276,7 @@ def main():
                     log("files error:", e); said = "Sorry, I couldn't look at my files right now."
                 reply_directly(heard, said, rephrase=False, by_sentence=files[0] in ("read", "more"))
                 continue
-            if gpio := gene_gpio.wants(heard):
+            if not ai and (gpio := gene_gpio.wants(heard)):
                 try:
                     said = gene_gpio.act(gpio)
                 except Exception as e:
@@ -914,14 +1285,15 @@ def main():
                 continue
             extra = []
             offered = bool(history) and re.search(r"\blook\s+(?:it|that|them|this)\s+up\b|\bsearch\b", history[-1]["content"], re.I)
-            query = gene_web.wants_search(heard, topic)
-            if not query and offered and re.fullmatch(r"\W*(?:yes|yeah|yep|sure|ok|okay|please|go\s+ahead|do\s+it)\b[\w\s,.!]{0,15}", heard, re.I):
+            query = None if ai else gene_web.wants_search(heard, topic)
+            if not ai and not query and offered and re.fullmatch(r"\W*(?:yes|yeah|yep|sure|ok|okay|please|go\s+ahead|do\s+it)\b[\w\s,.!]{0,15}", heard, re.I):
                 query = topic.query()   # Gene offered to look it up and was told "Do it."
             topic.hear(heard)
             if query:
                 mouth.say("Let me look that up.")
                 try:
-                    found = gene_web.search(query)
+                    said = history[-1]["content"] if history and history[-1]["role"] == "assistant" else None
+                    found = gene_web.search(query, heard=heard, said=said)
                     log(f"web search {query!r}: {found[:120]}")
                     if found:
                         extra.append(f"(web: answer using these search results, mention the key facts: {found.replace('(', '[').replace(')', ']')})")
@@ -944,37 +1316,37 @@ def main():
                 log("memory recall error:", e)
             extra.append(gene_clock.clock_line())
             extra.append(status_line())
+            alone = [(t, x) for t, x in SAID_ALONE if time.time() - t < 15 * 60]
+            SAID_ALONE.clear()
+            if alone:       # he spoke up on his own: they may well be answering that
+                extra.append("(you said this out loud on your own, not in reply to anything: "
+                             + " ".join(f"{round((time.time() - t) / 60)} min ago \"{x}\"" for t, x in alone)
+                             + " - what they say now may be a reply to it)")
             if sums := math_line(heard):
                 extra.append(sums); log(sums)
             if cam := camera_line():
                 extra.append(cam)
             pictures = None
-            if gene_vision.wanted(heard):      # "what colour is this?": a real look, not just YOLO's labels
-                shut = gene_eyes.lids_shut()
-                if gene_brain.claude_ready() and (seen := gene_vision.pick(heard, shut)):
-                    n, side, frame = seen       # Claude looks at the frame itself (~2-3 s)
-                    pictures = [gene_vision.png(frame)]
-                    extra.append(f"(camera look: the picture attached is what your {side} eye sees right now - answer "
-                                 f"from it, and only say what you can really see in it)")
-                    log(f"look: frame from the {side} eye goes to Claude")
-                else:                           # Moondream on the Pi, ~5-15 s: say so first
-                    looked = {}
-
-                    def do_look():
-                        try:
-                            looked["line"] = gene_vision.look(heard, shut)
-                        except Exception as e:
-                            log("vision error:", e)
-                    seer = threading.Thread(target=do_look, daemon=True); seer.start()
-                    mouth.say(LOOK_FILLERS[int(time.time()) % len(LOOK_FILLERS)])
-                    seer.join(gene_vision.TIMEOUT + 5); mouth.wait()
-                    if look := looked.get("line"):
-                        extra.append(look); log(look)
-                    else:     # else the model makes up what it sees
-                        extra.append("(camera look: you couldn't get a good look just now - say so, don't guess)")
-            ack = bool(BACKCHANNEL.fullmatch(heard)) and not query and "?" not in last_reply
+            look_now = gene_vision.wanted(heard)      # "what colour is this?": a real look, not just YOLO's labels
+            # the Jetson look-check is a ~0.2 s round-trip; only pay it when something in the phrase hints at a
+            # visual reference, so plain chat ("how was your day") stays instant on the draw
+            if (not look_now and cam and LOOK_HINT.search(heard)
+                    and gene_brain.answering_brain() == "jetson" and gene_brain.needs_look(heard)):
+                look_now = True                       # Claude decides with [look] itself; the Jetson gets asked
+                log("look: the Jetson's check says this needs eyes")
+            if look_now:
+                line, pictures = camera_look(heard)
+                extra.append(line)
+            riddling = gene_riddles.on()
+            if riddling:
+                extra.append(gene_riddles.START if riddle_start else gene_riddles.LINE)
+            ack = bool(BACKCHANNEL.fullmatch(heard)) and not query and "?" not in last_reply and not riddling
             if ack:
                 extra.append(BACKCHANNEL_LINE)
+            if (not riddling and not pictures and not gene_brain.claude_ready()
+                    and (quick := gene_canned.quick_scenario(heard))):
+                canned_reply(heard, quick)      # offline only (2026-12-24): Claude answers a bare hi / thanks / bye itself
+                continue
             extra.append("(eyes: start with an eye tag)")       # with this the 3B model tags 14/14 test replies
             # context lines first, then the words: the 3B model uses its memories far more reliably this way
             answer(heard, "\n".join(extra + [f"{memory.speaker} says: {heard}"]), t0,

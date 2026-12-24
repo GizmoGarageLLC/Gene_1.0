@@ -23,6 +23,24 @@ STATE = os.path.join(HOME, "state")
 HISTORY = os.path.join(STATE, "upgrades.jsonl")
 ANNOUNCE = os.path.join(STATE, "announce.txt")
 CLAUDE = os.path.expanduser("~/.local/bin/claude")
+# Claude Code's login. A normal /login session can expire on this headless Pi ("OAuth session expired and could not
+# be refreshed", 2026-12-12/13: every upgrade silently did nothing). A long-lived token from `claude setup-token`,
+# saved in TOKEN_FILE (chmod 600, never in git), is used when present.
+TOKEN_FILE = os.path.expanduser("~/.config/gene/claude_token")
+LOGGED_OUT = re.compile(r"Failed to authenticate|OAuth session expired|Invalid API key|Please run /login|not logged in", re.I)
+
+
+def claude_env():
+    env = dict(os.environ)
+    try:
+        tok = open(TOKEN_FILE).read().strip()
+        if tok:
+            env["CLAUDE_CODE_OAUTH_TOKEN"] = tok
+    except OSError:
+        pass
+    return env
+
+
 MAX_PER_DAY = int(os.environ.get("GENE_UPGRADES_PER_DAY", "15"))   # Claude usage cap
 CLAUDE_TIMEOUT = 40 * 60
 HEALTH_TIMEOUT = 90         # s for Gene to reach "listening" after a restart
@@ -184,13 +202,29 @@ def prompt_for(mode, request):
                    f"Recent upgrades:\n{recent_upgrades()}\n\nLast 24 h of gene.service log:\n{journal('-24h')}")
 
 
+CLIENT_LOG = os.path.join(HOME, "state", "gene_client.log")
+_log_mark = {"offset": 0}
+
+
+def _client_log_since_restart():
+    """What gene_client wrote to its log file since restart_gene(). Since 2026-12-12 gene.service logs to this file,
+    not the journal (the user journal isn't kept on this Pi), so a journal-only check never saw "listening" and
+    rolled back every upgrade - including good ones (found 2026-12-13)."""
+    try:
+        with open(CLIENT_LOG, "rb") as f:
+            f.seek(_log_mark["offset"])
+            return f.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
 def healthy(since, eyes=False):
     """gene.service is active, has logged "listening" since `since`, and stays up a while (and so do the eyes,
     if they were changed)."""
     end = time.time() + HEALTH_TIMEOUT
     while time.time() < end:
         log = sh("journalctl", "--user-unit", "gene", "--since", since, "--no-pager", "-o", "cat", check=False)
-        if "listening" in log:
+        if "listening" in log or "listening" in _client_log_since_restart():
             progress(92, "checking")
             for i in range(HEALTH_HOLD):
                 time.sleep(1); progress(92 + 8 * (i + 1) / HEALTH_HOLD, "checking")
@@ -202,6 +236,10 @@ def healthy(since, eyes=False):
 
 def restart_gene(eyes=False):
     since = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        _log_mark["offset"] = os.path.getsize(CLIENT_LOG)
+    except OSError:
+        _log_mark["offset"] = 0
     sh("systemctl", "--user", "reset-failed", "gene", check=False)
     sh("systemctl", "--user", "restart", "gene", check=False)
     if eyes:        # gene_eyes.py changed: the eyes run the new code (they come back on the progress file)
@@ -223,7 +261,8 @@ def run_claude(prompt):
         os.unlink(os.path.join(INBOX, name))
     p = subprocess.Popen([CLAUDE, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                           "--replay-user-messages", "--dangerously-skip-permissions"],
-                         cwd=HOME, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                         cwd=HOME, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         env=claude_env())
     lock = threading.Lock()
     sent, seen = set(), set()           # our messages' ids, and the ones Claude Code has replayed (= taken in)
     st = {"open": True, "cancelled": False, "timeout": False}
@@ -333,8 +372,10 @@ def upgrade():
         f.write(json.dumps({"kind": "start", "mode": mode, "request": request, "t": time.time()}) + "\n")
     progress(1, "starting")
     commit_all("auto: uncommitted changes found before upgrade")
-    if not git("tag", "-l", "last-good"):
-        git("tag", "last-good")
+    # the version running right now is the one to come back to (2026-12-13: last-good was only ever set when an upgrade
+    # passed the health check, which hadn't happened since 2026-10-16, so a rollback threw away two months of work)
+    if not git("tag", "-l", "last-good") or sh("systemctl", "--user", "is-active", "gene", check=False) == "active":
+        git("tag", "-f", "last-good")
     start = git("rev-parse", "HEAD")
 
     progress(5, "working")
@@ -362,6 +403,12 @@ def upgrade():
                  cost_usd=cost, changed=changed, from_commit=start[:7], to_commit=git("rev-parse", "--short", "HEAD"),
                  claude_said=text[-1500:])
 
+    if not changed and LOGGED_OUT.search(text or ""):   # Claude Code never ran: say why (2026-12-13)
+        record(**entry, result="claude code logged out")
+        if mode == "voice":
+            announce("I can't upgrade myself right now. My Claude Code login on the Pi has run out, so I couldn't "
+                     "change anything. Joshua needs to log me back in.")
+        return
     if not changed and mode != "repair":
         record(**entry, result="no changes")
         if mode == "voice":
@@ -378,8 +425,8 @@ def upgrade():
             announce("I've upgraded myself. " + said)
         return
 
-    # Broken: back to the last version that ran.
-    good = git("rev-parse", "last-good")
+    # Broken: back to the version from just before this upgrade (a repair goes back to the last one that ran).
+    good = git("rev-parse", "last-good" if mode == "repair" else start)
     bad = git("rev-parse", "--short", "HEAD")
     git("tag", "-f", f"failed-{datetime.datetime.now():%Y%m%d-%H%M%S}", "HEAD")
     git("reset", "-q", "--hard", good)

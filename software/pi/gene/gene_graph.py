@@ -11,7 +11,7 @@
 
 Kept in state/graph.json (git-ignored, like the rest of the memory).
 """
-import datetime, json, os, re, time, urllib.request
+import datetime, json, os, re, threading, time, urllib.request
 import gene_brain
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -87,16 +87,18 @@ class Graph:
             pass
 
     def _save(self):
-        with open(self.path + ".tmp", "w") as f:
+        tmp = f"{self.path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with open(tmp, "w") as f:
             json.dump({"links": self.links, "done": self.done}, f, indent=1)
-        os.replace(self.path + ".tmp", self.path)
+        os.replace(tmp, self.path)
 
     @staticmethod
     def extract(text, timeout=60):
         """The links one memory states (gene_brain: Claude, else the Jetson; ~2-5 s)."""
         messages = [{"role": "system", "content": LINKS}, {"role": "user", "content": text}]
         out = json.loads(gene_brain.complete(messages, schema=SCHEMA, max_tokens=300, timeout=timeout,
-                                             options={"temperature": 0, "num_predict": 300}))
+                                             options={"temperature": 0, "num_predict": 300},
+                                             order=("claude", "jetson")))  # background: Claude first, don't evict chat cache
         return clean(out.get("links", []), text)
 
     def todo(self, memories):

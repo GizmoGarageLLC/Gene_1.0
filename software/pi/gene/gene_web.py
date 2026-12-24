@@ -1,9 +1,12 @@
-"""Gene's web lookups: DuckDuckGo's HTML results page, scraped with the standard library (no API key).
+"""Gene's web lookups: Claude's server-side web search first (with the API key gene_brain already uses), then
+DuckDuckGo / Brave / Bing results pages scraped with the standard library + Wikipedia, if Claude can't be reached.
+Since 2026-12-19 (nightly review): all three scrapers were blocked from GodPi (DDG's "anomaly" page, Brave 429, Bing
+matching only the first word), so every search came back as junk ("Papa Johns", "Cambridge Dictionary: HE").
 
 search(query) returns a few short "title: snippet" lines, which gene_client passes to the model as a
 last line on the user message, like the camera line: "(web: ...)".
 """
-import html, json, re, threading, urllib.parse, urllib.request
+import html, json, os, re, threading, time, urllib.parse, urllib.request
 
 SEARCH_URL = "https://html.duckduckgo.com/html/"
 WIKI_UA = "GeneRobotHead/1.0 (talking robot head on a Raspberry Pi; Python urllib)"   # Wikipedia's UA policy
@@ -224,7 +227,50 @@ def _wikipedia(query, timeout, max_chars=WIKI_CHARS):
     return " ".join(out)
 
 
-def search(query, timeout=6):
+CLAUDE_MODEL = os.environ.get("GENE_WEB_MODEL", "claude-sonnet-5-5")   # ~3.8 s; Haiku 4.5 is ~1 s faster but misread
+                                                                    # "who Papa Me is" as a film; dynamic filtering took 8-14 s
+CLAUDE_TIMEOUT = 15
+CLAUDE_SYSTEM = ("You look things up on the web for Gene, a talking robot head; the request came through speech-to-text, "
+                 "so names may be misheard - search for what was most likely meant. Search once (twice only if the first "
+                 "results miss), then reply with at most 3 short plain sentences of the facts that answer it (names, "
+                 "numbers, dates). No preamble, no markdown, no links, no citations.")
+
+
+def _claude_search(query, heard=None, said=None, timeout=CLAUDE_TIMEOUT):
+    """Claude's own web search: a short factual answer, or "" (no key, no network, nothing found)."""
+    import gene_brain
+    if not gene_brain.up("claude"):
+        return ""
+    ask = [f"Look up: {query}"]
+    if heard and heard.strip().lower() != query.lower():   # Gene's keyword pick can drag in an old topic
+        ask = [f'What the person said: "{heard}"', f"Search words Gene picked out (may be off - trust what was said "
+               f"and the context more): {query}"]
+    if isinstance(said, str) and said:
+        ask.append(f'What Gene said just before (context for "it" / "that" / "yes"): "{said[-400:]}"')
+    ask.append("Today is " + time.strftime("%A %d %B %Y, %H:%M") + ".")
+    r = gene_brain._claude().with_options(timeout=timeout, max_retries=0).messages.create(
+        model=CLAUDE_MODEL, max_tokens=800, thinking={"type": "between_tools"}, output_config={"effort": "low"},
+        tools=[{"type": "web_search_20250305", "name": "web_search", "max_uses": 2}],
+        system=CLAUDE_SYSTEM, messages=[{"role": "user", "content": "\n".join(ask)}])
+    tools = [i for i, b in enumerate(r.content) if b.type != "text"]
+    if not tools:                       # answered without searching: not a web result
+        return ""
+    text = "".join(b.text for b in r.content[tools[-1] + 1:] if b.type == "text")   # the answer after the last search
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def search(query, timeout=6, heard=None, said=None):
+    """Claude's web search when it answers, else the scraped engines below. heard / said (what was just heard,
+    Gene's last reply) let Claude make sense of a short follow-up like "Yes." or "look it up"."""
+    try:
+        if os.environ.get("GENE_WEB_CLAUDE", "1") != "0" and (found := _claude_search(query, heard, said)):
+            return found[:MAX_CHARS]
+    except Exception as e:
+        print(f"claude web search failed: {type(e).__name__}: {e}", flush=True)
+    return _scrape(query, timeout)
+
+
+def _scrape(query, timeout=6):
     """Top results as one short string, or "" if nothing came back. Tries DuckDuckGo, then Bing (DuckDuckGo starts
     serving a bot check after a burst of searches), and adds what Wikipedia's articles say about it."""
     wiki = {}

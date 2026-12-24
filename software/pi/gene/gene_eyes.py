@@ -25,7 +25,7 @@ closed eyes and unmutes a muted mic.
 Needs the system python (GTK + cairo):  /usr/bin/python3 ~/gene/gene_eyes.py   (run by gene-eyes.service)
 gene_client.py and upgrade.py only use show() / progress() / done(), which need nothing extra.
 """
-import json, math, os, random, re, time
+import json, math, os, random, re, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "state")
@@ -40,6 +40,7 @@ HIDE_FOR = 120              # s hidden after Escape / 3 taps
 POKE = os.path.join(STATE, "poke.json")
 LIDS = os.path.join(STATE, "lids.json")    # {"left": until, "right": until}: eyes closed by voice
 SWAP = os.path.join(STATE, "eye_swap.json")   # {"swapped": true}: the left and right screens trade eyes (by voice)
+SELFLEVEL = os.path.join(STATE, "eye_selflevel.json")   # {"on": bool, "cal": t, "t": t}: the boards' gyro self-leveling (gene_eyes_amoled)
 TILT = os.path.join(STATE, "eye_tilt.json")   # {"left": deg, "right": deg}: each eye turned by voice, clockwise as seen from the front
 LIDS_HOLD = 300             # s: an eye closed by voice opens again after this long, if nobody says "open your eyes"
 WINK_FOR = 0.7              # s: "wink your right eye"
@@ -49,6 +50,8 @@ UPSIDE_DOWN = True          # 2026-10-13, asked by voice ("your eye monitors are
 TILT_OUT = 8.0              # deg: 2026-10-13, asked by voice: the two eye screens are mounted tilted inwards (tops toward
                             # the nose), so each eye is drawn turned this much outwards to look level. Raise it if they still lean in.
                             # This is only the default: "rotate your left eye 2 degrees clockwise" fine-tunes it (eye_tilt.json).
+TILT_DEFAULT = {"left": -23.0, "right": 8.0}   # deg clockwise from the front: 2026-12-19, asked by voice, the turn tuned
+                            # by voice (left 23, right 8 deg INWARDS) is the default now: used with no eye_tilt.json and on reset.
 TILT_MAX = 45.0             # deg either way, by voice
 LEVEL_SHOW = 10.0           # s: after a turn by voice, a level line across each eye (+ a notch at its top) shows the angle -
                             # the eye is round, so without it a few degrees can't be seen (2026-10-13: "I don't see a change")
@@ -77,7 +80,7 @@ CHOICES = [e for e in EMOTES if e != "loading"]     # what Gene's model may pick
 
 def _write(path, d):
     os.makedirs(STATE, exist_ok=True)
-    tmp = f"{path}.{os.getpid()}.tmp"
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w") as f:
         json.dump(d, f)
     os.replace(tmp, path)
@@ -164,6 +167,28 @@ def screens():
     return out
 
 
+# Since 2026-12-12 the eye screens are two 1.75" AMOLED boards on USB (gene_eyes_amoled.py), not HDMI monitors.
+# The driver writes which boards answered (and as which eye) to this tmpfs file every couple of seconds.
+BOARDS = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "gene-eye-boards.json")
+BOARDS_FRESH = 10.0         # s: an older file means the driver isn't running
+
+
+def eye_boards():
+    """The AMOLED eye boards: None if there are none (HDMI eyes), else {"sides": ["right", "left"] (boards that are
+    drawing an eye), "plugged": N (Espressif USB serial ports), "running": driver alive}."""
+    import glob
+    plugged = len(set(os.path.realpath(p) for p in glob.glob("/dev/serial/by-id/*Espressif*")))
+    try:
+        with open(BOARDS) as f:
+            d = json.load(f)
+        running = time.time() - d.get("t", 0) < BOARDS_FRESH
+    except (OSError, ValueError):
+        d, running = {}, False
+    if not plugged and not running:
+        return None
+    return {"sides": sorted(d.get("sides", []) if running else [], reverse=True), "plugged": plugged, "running": running}
+
+
 def screens_wanted(heard):
     """True if `heard` asks whether Gene's screens are connected ("are both your screens connected?")."""
     return bool(_SCREENS_ASK.search(heard) and _SCREENS_WHAT.search(heard) and not _SCREENS_NOT.search(heard))
@@ -171,6 +196,14 @@ def screens_wanted(heard):
 
 def screens_status():
     """Short line for the model's status: 'eye screens: both connected (HDMI 0 and HDMI 1)'."""
+    b = eye_boards()
+    if b:
+        if not b["running"]:
+            return f"eye screens: {b['plugged']} of {EYE_SCREENS} plugged in by USB, but the eyes program isn't running"
+        sides = b["sides"]
+        return (f"eye screens: {'both' if len(sides) == 2 else len(sides)} AMOLED eye screens working (USB)"
+                + (f" - only your {sides[0]} eye" if len(sides) == 1 else "")
+                + ("" if len(sides) >= EYE_SCREENS else f" of {EYE_SCREENS}"))
     on = [p for p, c, _ in screens() if c]
     if len(on) >= EYE_SCREENS:
         return f"eye screens: {'both' if len(on) == 2 else len(on)} connected ({' and '.join(on)})"
@@ -179,6 +212,19 @@ def screens_status():
 
 def screens_answer():
     """What Gene says when asked if his screens are connected (said exactly: ports must be right)."""
+    b = eye_boards()
+    if b:
+        sides, n = b["sides"], b["plugged"]
+        if not b["running"]:
+            return (f"{'Both' if n == 2 else n} of my eye screens {'are' if n != 1 else 'is'} plugged in, but my eyes "
+                    "program isn't running, so they're not showing my eyes.")
+        if len(sides) >= 2:
+            return "Yes, I can see both my eye screens, and they're both showing my eyes."
+        if len(sides) == 1:
+            return (f"Only my {sides[0]} eye screen is working right now."
+                    + (" The other one is plugged in but isn't answering yet." if n >= 2 else " The other one isn't plugged in."))
+        return ("My eye screens are plugged in, but they aren't answering yet." if n else
+                "I can't find my eye screens right now.")
     s = screens()
     on = [p for p, c, _ in s if c]
     off = [p for p, c, _ in s if not c and p.startswith("HDMI")]
@@ -194,6 +240,104 @@ def screens_answer():
         said = "Neither of my eye screens is connected right now."
     if dark:
         said += f" The one on {' and '.join(dark)} is plugged in but switched off."
+    return said
+
+
+# "what are your eye screens doing?" / "what are your eyes showing?" / "what face are you making?" (2026-12-14, asked by
+# voice: "upgrade yourself to be able to see what your eye screens are doing"): read back what the eyes driver last
+# told each AMOLED board to draw (gene_eyes_amoled.py writes it with the board list), else what the HDMI eyes draw
+# (the same state files, via Mood). Said exactly; a short form goes in the status line every turn.
+_DOING_ON = re.compile(r"\b(?:(?:eye\s+)?screens?|displays?|monitors?|eyes|eyeballs?)\b", re.I)
+_DOING_WHAT = re.compile(r"\b(?:doing|showing|show|displaying|display|look(?:ing)?\s+like|on\s+(?:them|it)|drawing|up\s+to)\b", re.I)
+_DOING_FACE = re.compile(r"\bwhat\s+(?:face|expression)\s+(?:are|is)\s+(?:you|your)\b|\bwhat\s+(?:face|expression)\s+do\s+you\s+have\b", re.I)
+_DOING_NOT = re.compile(r"\b(?:turn|switch|close|shut|open|wink|rotate|tilt|swap|flip|hide|put|copy|make\s+(?:them|your))\b"
+                        r"|\bshow\s+me\s+(?:a|an|your\s+(?!eye\s+screens))|\bcameras?\b", re.I)
+FACE_WORDS = {"neutral": "my normal calm look", "happy": "a happy face", "sad": "a sad face, with a tear",
+              "angry": "an angry face, red, with the lids slanted", "surprised": "a surprised face, wide open",
+              "sleepy": "sleepy half-closed eyes", "love": "heart eyes", "wink": "a wink",
+              "loading": "the loading ring", "flashlight": "the flashlight, bright yellow", "scary": "the scary red Halloween eyes"}
+
+
+def doing_wanted(heard):
+    """True if `heard` asks what Gene's eye screens are showing right now (not to change them, not the cameras)."""
+    if _DOING_NOT.search(heard):
+        return False
+    return bool(_DOING_FACE.search(heard) or re.search(r"\bwhat(?:'?s|\s+is)\s+on\s+(?:your|ur|the)\s+(?:eye\s+)?(?:screens?|displays?|monitors?)\b", heard, re.I)
+                or (_DOING_ON.search(heard) and _DOING_WHAT.search(heard)
+                                              and re.search(r"\b(?:what|see|tell|check|how|are|is)\b", heard, re.I)))
+
+
+def screens_doing():
+    """What each eye screen is drawing: {"right": {"emote", "closed", "as", "pct", "tilt"}, ...} (empty if none),
+    the seconds the eyes are still hidden, the last blink (epoch s), and where it came from ("boards" / "hdmi")."""
+    b = eye_boards()
+    if b and b["running"]:
+        d = _read(BOARDS) or {}
+        show = {side: v for side, v in (d.get("showing") or {}).items() if side and v.get("emote")}
+        return {"eyes": show, "hidden": d.get("hidden", 0), "blink": d.get("blink", 0), "from": "boards",
+                "status": d.get("status") or {}}
+    if b or not any(c for _, c, _ in screens()):
+        return {"eyes": {}, "hidden": 0, "blink": 0, "from": "boards" if b else "none", "status": {}}
+    m = Mood(); m.update(time.monotonic() + 1)
+    eyes = {}
+    for side in ("right", "left"):
+        eyes[side] = {"emote": m.emote, "closed": m.shut in ("both", side) or (m.emote == "wink" and side == "left"),
+                      "as": side, "pct": m.percent if m.percent is not None else -1, "tilt": m.tilt.get(side, 0.0)}
+    return {"eyes": eyes, "hidden": 0, "blink": 0, "from": "hdmi", "status": {}}
+
+
+def _face(e):
+    f = FACE_WORDS.get(e.get("emote"), e.get("emote") or "my eyes")
+    if e.get("emote") == "loading" and (e.get("pct") or -1) >= 0:
+        f += f", {round(e['pct'])} percent full"
+    return f
+
+
+def doing_status():
+    """Short line for the model: 'eye screens showing: happy face on both, left eye closed'."""
+    d = screens_doing(); eyes = d["eyes"]
+    if not eyes:
+        return ""
+    faces = {e["emote"] for e in eyes.values()}
+    out = "your eye screens are showing " + (" / ".join(f"{s}: {eyes[s]['emote']}" for s in eyes) if len(faces) > 1
+                                             else f"the {faces.pop()} face")
+    shut = [s for s, e in eyes.items() if e.get("closed")]
+    if shut:
+        out += ", " + ("both eyes closed" if len(shut) == len(eyes) and len(eyes) > 1 else f"{' and '.join(shut)} eye closed")
+    if d["hidden"]:
+        out += f", but hidden for {d['hidden']} more seconds"
+    return out
+
+
+def doing_answer():
+    """What Gene says when asked what his eye screens are doing (said exactly: it's what they really draw)."""
+    d = screens_doing(); eyes = d["eyes"]
+    if not eyes:
+        return (screens_answer() if d["from"] != "none" else "") + " So I can't tell you what they're showing right now."
+    if d["hidden"]:
+        return f"My eye screens are blank at the moment: someone tapped them three times, so they're hidden for another {d['hidden']} seconds."
+    faces = {_face(e) for e in eyes.values()}
+    shut = [s for s, e in eyes.items() if e.get("closed")]
+    n = len(eyes)
+    if n == 1:
+        side = next(iter(eyes))
+        said = f"Only my {side} eye screen is on, and it's showing {faces.pop()}."
+    elif len(faces) == 1:
+        said = f"Both my eye screens are showing {faces.pop()}."
+    else:
+        said = "My eye screens are showing " + " and ".join(f"{_face(e)} on the {s}" for s, e in eyes.items()) + "."
+    if shut:
+        if len(shut) == n:
+            said += (" My eyes are closed, though." if n > 1 else " That eye is closed, though.")
+        else:
+            said += f" My {shut[0]} eye is closed."
+    elif next(iter(eyes.values())).get("emote") not in ("loading", "sleepy", "wink", "scary", "flashlight"):
+        b = d.get("blink") or 0
+        said += " My eyes are open, looking around" + (f", and I blinked {max(1, round(time.time() - b))} seconds ago."
+                                                      if b and time.time() - b < 60 else ".")
+    swapped_ = [s for s, e in eyes.items() if e.get("as") and e["as"] != s]
+    if swapped_ and n > 1:
+        said += " My screens are swapped, so each one shows the other eye."
     return said
 
 
@@ -343,12 +487,41 @@ def _tilt_how(low, follow=False):
     return ("help",)
 
 
+def selflevel(on=None, calibrate=False):
+    """Self-leveling (2026-12-19): each AMOLED eye board reads its own gyro + accelerometer (QMI8658) and turns its
+    eye the other way when the head rolls, so the eyes stay level with the ground. on: True/False switches it (saved
+    on the boards); calibrate: "Gene's head is upright right now". Returns what Gene says (said exactly)."""
+    d = _read(SELFLEVEL) or {}
+    if on is not None:
+        d["on"] = bool(on)
+    if calibrate:
+        d["cal"] = time.time()
+    d["t"] = time.time()
+    _write(SELFLEVEL, d)
+    if not eye_boards():
+        return "My eye screens aren't the gyro kind right now, so they can't level themselves."
+    if calibrate:
+        return "Okay, I've told both eyes my head is level right now, so that's their new straight."
+    return ("Okay, my eyes level themselves again when my head tilts." if on else
+            "Okay, my eyes will turn with my head now instead of staying level.")
+
+
+def level_status():
+    """Each eye's self-leveling as its board last reported it: {side: {"on", "cal", "roll", "corr", ...}}."""
+    try:
+        with open(BOARDS) as f:
+            st = json.load(f).get("status") or {}
+        return {side: v.get("level") for side, v in st.items() if isinstance(v, dict) and v.get("level")}
+    except (OSError, ValueError):
+        return {}
+
+
 def tilts():
     """Each eye's turn now, degrees clockwise as seen from the front: {"left": ..., "right": ...} (Gene's own sides;
     his right eye is the screen on the viewer's left)."""
     d = _read(TILT) or {}
     out = {}
-    for side, default in (("left", TILT_OUT), ("right", -TILT_OUT)):
+    for side, default in TILT_DEFAULT.items():
         try:
             out[side] = max(-TILT_MAX, min(TILT_MAX, float(d.get(side, default))))
         except (TypeError, ValueError):
@@ -370,7 +543,8 @@ def tilt(request):
         return ("Tell me which eye and which way, like rotate your left eye 2 degrees clockwise, "
                 "or tilt your eyes a bit more outwards.")
     if kind == "reset":
-        now = {"left": TILT_OUT, "right": -TILT_OUT}
+        now = dict(TILT_DEFAULT)
+        _write(TILT, {**now, "t": time.time()})
     elif kind == "each":
         for s, deg in request[1]:
             now[s] = round(max(-TILT_MAX, min(TILT_MAX, now[s] + deg)), 1)
@@ -917,7 +1091,8 @@ def main():
 
 if __name__ == "__main__":
     import sys
-    # 1.75" AMOLED eye boards (USB serial) instead of HDMI screens: gene_eyes_amoled.py drives them from the same state.
+    # 1.75" AMOLED eye boards (USB serial) instead of HDMI screens: gene_eyes_amoled.py drives them from the same state,
+    # with ONE blink/glance clock sent to both boards so the eyes blink together.
     # Chosen by --amoled / GENE_EYES=amoled, or when boards are plugged in at start-up.
     import glob
     if "--amoled" in sys.argv or os.environ.get("GENE_EYES") == "amoled" or glob.glob("/dev/serial/by-id/*Espressif*"):

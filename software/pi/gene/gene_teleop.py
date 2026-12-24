@@ -23,7 +23,7 @@ import hashlib, hmac, http.server, io, json, os, queue, secrets, socketserver, s
 import urllib.parse
 import numpy as np
 from PIL import Image
-import gene_eyes
+import gene_eyes, gene_halloween
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HERE, "state")
@@ -193,6 +193,7 @@ def status():
         "now": time.time(),
         "face": "loading" if upgrading() else face_now(read(gene_eyes.EYES)),
         "lids": gene_eyes.lids_shut(),
+        "halloween": gene_halloween.on(),
         "mouth": read(MOUTH),
         "jaw": read(JAW),
         "volume": vol.get("regular"),
@@ -373,6 +374,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else:
                 raise ApiError("Unknown eye action.")
             return {"ok": True}
+        if path == "/api/halloween":        # scary eyes + a lion roar at anyone walking past (gene_client's halloween_watch)
+            gene_halloween.set_on(bool(d.get("on")))
+            return {"ok": True, "on": gene_halloween.on()}
         if path == "/api/jaw":
             deg = max(0.0, min(JAW_MAX, float(d.get("deg") or 0)))
             write(JAW, {"deg": deg, "t": time.time()})

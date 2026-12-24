@@ -108,9 +108,10 @@ class Timers:
 
     def _save(self):
         os.makedirs(os.path.dirname(TIMERS), exist_ok=True)
-        with open(TIMERS + ".tmp", "w") as f:
+        tmp = f"{TIMERS}.{os.getpid()}.{threading.get_ident()}.tmp"   # per thread: the timer thread and the chat both save
+        with open(tmp, "w") as f:
             json.dump(self.items, f)
-        os.replace(TIMERS + ".tmp", TIMERS)
+        os.replace(tmp, TIMERS)
 
     def _run(self):
         while True:

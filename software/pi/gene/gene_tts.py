@@ -94,9 +94,20 @@ class _T:
 PIPER_LEXICON = {"Gene": "dʒˈɪiːn", "Gene's": "dʒˈɪiːnz"}
 
 
+# Hums (2026-12-13, asked by voice): espeak spells "Hmmmm", "Hm", "Mmm", "Mhm", "Mm-hm" as letters
+# ("aitch em em em"). They are said as one long hum instead; any number of m's, any case. A comma etc. right
+# after goes inside the [[ ]] block - outside it, Piper drops the pause.
+_HUM_END = r"(?![\w'])((?:\.\.\.|[,.?!;:])?)"
+HUMS = [(re.compile(r"(?<![\w'])(?:m+-?h+m+|m+h+-?m+)" + _HUM_END, re.I), "ˌəmhˈəm"),   # Mhm, Mm-hm, Mm-hmm
+        (re.compile(r"(?<![\w'])h+m+" + _HUM_END, re.I), "hˈəmːː"),                     # Hm, Hmm, HMMMM
+        (re.compile(r"(?<![\w'])m{2,}" + _HUM_END, re.I), "ˈəmːː")]                      # Mm, Mmm, MMMM
+
+
 def piper_lexicon(text):
     for word, ph in PIPER_LEXICON.items():
         text = re.sub(r"(?<![\w'])" + re.escape(word) + r"(?![\w'])", f"[[ {ph} ]]", text)
+    for pat, ph in HUMS:
+        text = pat.sub(lambda m, ph=ph: f"[[ {ph}{m.group(1)[:1]} ]]", text)
     return text
 
 

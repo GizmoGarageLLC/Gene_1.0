@@ -31,7 +31,8 @@ SIDES = {0: "right", 1: "left"}
 # (~1 ms a frame), so frames are 480 wide x 640 high. Check by viewing frames: cabinets stand on the floor.
 # 2026-10-13 (asked by voice: "flip the camera that's upside down"): camera 1 was still upside down - the 180 part had
 # been left to libcamera's hflip+vflip Transform, which was never applied (270 and 90 gave the same picture).
-ROTATE = {0: 90, 1: 270}
+# 2026-12-19 (Joshua: "they are upside down"): both cameras were upside down, so each turned 180 more.
+ROTATE = {0: 270, 1: 90}
 W, H = 640, 480
 CAPTURE_EVERY = 1.0     # s
 FAST_EVERY = 0.12       # s: while the web control panel (gene_teleop.py) is watching, ~8 frames a second
@@ -39,6 +40,7 @@ FAST = os.path.join(FRAMES, "fast")     # touched by the panel while it shows th
 FAST_FOR = 5            # s after the last touch
 RETRY = 30              # s before a missing camera is tried again
 DETECT_EVERY = 2.0      # s between looks, always
+SEEN = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "gene-seen.json")
 STALE = 10              # s; older frames mean that camera is gone
 MIN_SCORE = 0.45
 DARK = 12               # mean pixel value below which he says it's too dark to see
@@ -176,6 +178,7 @@ class Seer:
         self.seen, self.at = None, 0.0
         self.lids = lids        # () -> "left"/"right"/"both"/None: eyes closed by voice see nothing (gene_eyes.lids_shut)
         self.wake = threading.Event()
+        self.every = DETECT_EVERY   # s between looks (gene_client makes it 5 s in Halloween mode: gene_halloween.LOOK_EVERY)
         self.detect = None
         if background:
             threading.Thread(target=self._loop, daemon=True).start()
@@ -197,9 +200,16 @@ class Seer:
         while True:
             try:
                 self.seen, self.at = self.look(), time.time()
+                try:        # for gene_self.py (his thoughts notice someone arriving)
+                    tmp = SEEN + ".tmp"
+                    with open(tmp, "w") as f:
+                        json.dump({"t": self.at, "seen": self.seen or {}}, f)
+                    os.replace(tmp, SEEN)
+                except OSError:
+                    pass
             except Exception as e:
                 log("camera error:", e); self.seen = None
-            self.wake.wait(DETECT_EVERY)
+            self.wake.wait(self.every)
             self.wake.clear()
 
     def line(self):

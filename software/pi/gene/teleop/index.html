@@ -185,6 +185,10 @@ select{background:var(--panel2);border:1px solid var(--line2);border-radius:9px;
       <button class="btn" data-lid="wink" data-which="right">Wink right</button>
       <button class="btn" data-lid="open" data-which="both">Open</button>
     </div>
+    <div class="sub">Halloween mode <span style="text-transform:none;color:var(--faint)">- scary eyes + a lion growl and roar when someone walks past</span></div>
+    <div class="row">
+      <button class="btn" id="halloween">Halloween mode: off</button>
+    </div>
     <div class="sub">Mouth</div>
     <div class="slider"><input type="range" id="jaw" min="0" max="30" step="0.5" value="0" aria-label="Jaw opening in degrees"><output id="jawOut">0°</output></div>
     <div class="row" style="margin-top:8px">
@@ -444,6 +448,8 @@ function buildFaces(){
     sel.add(new Option(f, f));
   }
 }
+$("#halloween").onclick = () => post("/api/halloween", {on: !(ST && ST.halloween)})
+  .then(r => { if (ST) ST.halloween = r.on; toast(r.on ? "Halloween mode on" : "Halloween mode off"); if (ST) applyStatus(ST); }).catch(() => {});
 document.querySelectorAll("[data-lid]").forEach(b => b.onclick = () => post("/api/lids", {action:b.dataset.lid, which:b.dataset.which}).catch(() => {}));
 
 /* ---- say ---- */
@@ -617,6 +623,8 @@ function applyStatus(s){
     `Mic: ${mic.name}. Hear what Gene hears, live (about a quarter of a second behind).`;
   $("#micInfo").style.color = mic.found && !mic.muted ? "" : "var(--warn)";
   $("#faceName").textContent = s.face + (s.lids ? ` (${s.lids === "both" ? "eyes" : s.lids + " eye"} closed)` : "");
+  $("#halloween").textContent = "Halloween mode: " + (s.halloween ? "on" : "off");
+  $("#halloween").classList.toggle("on", !!s.halloween);
   document.querySelectorAll("#faces .btn").forEach(b => b.classList.toggle("on", b.dataset.face === s.face));
   $("#cam-left").classList.toggle("closed", s.lids === "left" || s.lids === "both");
   $("#cam-right").classList.toggle("closed", s.lids === "right" || s.lids === "both");
