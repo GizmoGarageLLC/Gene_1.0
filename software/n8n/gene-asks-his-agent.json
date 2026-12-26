@@ -1,0 +1,93 @@
+{
+  "name": "Gene asks his agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gene",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        0
+      ],
+      "id": "c4396969-f822-49e2-8d7a-e488f7579aad",
+      "name": "Gene asks"
+    },
+    {
+      "parameters": {
+        "agentId": {
+          "__rl": true,
+          "value": "YOUR_AGENT_ID",
+          "mode": "id"
+        },
+        "message": "={{  $json.body.text }}",
+        "advanced": {
+          "session": {
+            "session": {
+              "sessionIdType": "customKey",
+              "sessionKey": "={{  $json.body.session }}"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.messageAnAgent",
+      "typeVersion": 3.1,
+      "position": [
+        -32,
+        -144
+      ],
+      "id": "17d69f00-538b-47d2-a60e-a16149cc5ba6",
+      "name": "Gene Agent"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ reply: $json.text }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "f16d117f-771f-472a-9c0a-b3c1f289e2eb",
+      "name": "Answer Gene"
+    }
+  ],
+  "connections": {
+    "Gene asks": {
+      "main": [
+        [
+          {
+            "node": "Gene Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gene Agent": {
+      "main": [
+        [
+          {
+            "node": "Answer Gene",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "pinData": {}
+}

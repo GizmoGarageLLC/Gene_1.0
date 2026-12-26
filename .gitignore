@@ -26,3 +26,6 @@ desktop.ini
 
 # Arduino build output
 firmware/*/build/
+
+# Raw n8n exports (can hold webhook keys and conversations)
+software/n8n/private/
